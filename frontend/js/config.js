@@ -4,7 +4,8 @@
  * NEVER put service_role keys, database passwords, Google client secrets or Telegram bot tokens here.
  */
 window.CAMPUSSPHERE_CONFIG = {
-  supabaseUrl: "",
-  supabaseAnonKey: "",
+  supabaseUrl: "https://fpglwdmceeipweehlkmy.supabase.co",
+  supabaseAnonKey: "sb_publishable_kbX9UCy90DsEOc3gLD3HYQ_3ZdqUiSD",
+  // Add the deployed Spring Boot API URL after backend hosting is configured.
   apiBaseUrl: ""
 };
