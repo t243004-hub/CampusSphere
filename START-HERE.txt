@@ -1,0 +1,21 @@
+CAMPUSSPHERE — START HERE
+
+1. Extract the ZIP to a normal folder (for example, Documents\CampusSphere).
+2. Double-click START-CAMPUSSPHERE.bat.
+3. The local preview opens in your browser.
+4. Change Student / CR / ACR / Admin using the selector in the top-right.
+
+TRY THE NEW SEMESTER MATERIAL WORKFLOW:
+- Switch to CR preview.
+- Open Batch Community.
+- Choose Upload course material.
+- Pick a course, title, category and a document, then publish.
+- Switch to Student preview.
+- Open Batch Community and click Save to My Notes on the resource.
+- Open Notes. The resource appears under the correct course in Saved from communities.
+- Download the file from Notes or the material details page.
+
+IMPORTANT:
+This is a local MVP preview. Browser records/files stay on this computer and in this browser profile. The Java backend is starter source, not yet a live multi-user service. Do not enter real passwords or sensitive student data.
+
+For the detailed instructions see README.md and docs/IMPLEMENTATION-STATUS.md.

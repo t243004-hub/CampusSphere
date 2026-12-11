@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111a36">
+  <title>CampusSphere — Student Academic Workspace</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#dashboard" aria-label="CampusSphere home">
+        <span class="brand-mark">✦</span><span>CampusSphere</span>
+      </a>
+      <div class="sidebar-scroll">
+        <div class="nav-label">OVERVIEW</div>
+        <button class="nav-link active" data-page="dashboard"><span>⌂</span> Dashboard</button>
+        <button class="nav-link" data-page="profile"><span>◉</span> My Profile</button>
+        <div class="nav-label">MY WORKSPACE</div>
+        <button class="nav-link" data-page="notes"><span>▤</span> Notes</button>
+        <button class="nav-link" data-page="tasks"><span>☑</span> Tasks</button>
+        <button class="nav-link" data-page="calendar"><span>▦</span> Calendar & Timetable</button>
+        <button class="nav-link" data-page="files"><span>▣</span> My Files</button>
+        <div class="nav-label">ACADEMIC</div>
+        <button class="nav-link" data-page="courses"><span>▱</span> My Courses</button>
+        <button class="nav-link" data-page="groups"><span>♧</span> Study Groups</button>
+        <button class="nav-link" data-page="batch-community"><span>▥</span> Batch Community</button>
+        <button class="nav-link" data-page="feed"><span>◫</span> University Feed</button>
+        <div class="nav-label">DEPARTMENT</div>
+        <button class="nav-link" data-page="library"><span>▤</span> Materials Library</button>
+        <button class="nav-link" data-page="questions"><span>▧</span> Previous Questions</button>
+        <div class="nav-label cr-only hidden" id="crNavLabel">COURSE REPRESENTATIVE</div>
+        <button class="nav-link cr-only hidden" data-page="cr"><span>♛</span> CR / ACR Dashboard</button>
+        <button class="nav-link cr-only hidden" data-page="cr-announcement"><span>✎</span> Create Announcement</button>
+        <div class="nav-label admin-only hidden" id="adminNavLabel">ADMINISTRATION</div>
+        <button class="nav-link admin-only hidden" data-page="admin"><span>⚙</span> Admin Overview</button>
+        <div class="nav-label">COMMUNICATION</div>
+        <button class="nav-link" data-page="notifications"><span>♢</span> Notifications <span class="nav-count" id="navNoticeCount">3</span></button>
+        <button class="nav-link" data-page="integrations"><span>⇄</span> Integrations</button>
+      </div>
+      <div class="sidebar-bottom">
+        <button class="nav-link" data-page="settings"><span>⚙</span> Settings</button>
+        <div class="sidebar-foot"><span class="status-dot"></span> Demo workspace <span class="tiny-pill">MVP</span></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="icon-btn mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button>
+        <div class="search-wrap"><span>⌕</span><input id="globalSearch" type="search" placeholder="Search courses, notes, materials, groups..."><kbd>⌘ K</kbd></div>
+        <div class="top-actions">
+          <button class="icon-btn" data-page="notifications" title="Notifications">♧<i class="alert-dot"></i></button>
+          <button class="icon-btn" id="themeToggle" title="Toggle dark mode">☼</button>
+          <div class="profile-menu">
+            <div class="avatar" id="topAvatar">Z</div>
+            <div class="profile-meta"><strong id="topName">Zihad</strong><span id="topRole">Student</span></div>
+            <select id="roleSelect" aria-label="Preview role" title="Switch demo role">
+              <option value="student">Student preview</option>
+              <option value="cr">CR preview</option>
+              <option value="acr">ACR preview</option>
+              <option value="admin">Admin preview</option>
+            </select>
+          </div>
+        </div>
+      </header>
+
+      <div class="content" id="content">
+        <section class="page active" id="page-dashboard"></section>
+        <section class="page" id="page-profile"></section>
+        <section class="page" id="page-notes"></section>
+        <section class="page" id="page-tasks"></section>
+        <section class="page" id="page-calendar"></section>
+        <section class="page" id="page-files"></section>
+        <section class="page" id="page-courses"></section>
+        <section class="page" id="page-groups"></section>
+        <section class="page" id="page-batch-community"></section>
+        <section class="page" id="page-feed"></section>
+        <section class="page" id="page-library"></section>
+        <section class="page" id="page-questions"></section>
+        <section class="page" id="page-cr"></section>
+        <section class="page" id="page-cr-announcement"></section>
+        <section class="page" id="page-admin"></section>
+        <section class="page" id="page-notifications"></section>
+        <section class="page" id="page-integrations"></section>
+        <section class="page" id="page-settings"></section>
+      </div>
+      <footer class="app-footer"><span>CampusSphere</span><span>Academic life, organized.</span><span>Interactive prototype · Demo data only</span></footer>
+    </main>
+  </div>
+  <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+  <dialog id="modal" class="modal"><div id="modalContent"></div></dialog>
+  <script src="js/app.js"></script>
+</body>
+</html>

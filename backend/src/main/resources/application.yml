@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: campussphere-api
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: always
+logging:
+  level:
+    com.campussphere: INFO
