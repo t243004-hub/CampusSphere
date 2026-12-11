@@ -18,7 +18,7 @@ This update adds the first real-account foundation: Supabase Auth for registrati
 
 ### 1. Create and configure Supabase
 
-1. Create a Supabase project.
+1. Use the existing CampusSphere Supabase project (`fpglwdmceeipweehlkmy`).
 2. In Authentication > Providers, enable Email.
 3. Set the Site URL and redirect URLs to include `https://t243004-hub.github.io/CampusSphere/` and your local preview origin if needed.
 4. Configure a reliable SMTP sender for production email verification.
@@ -32,7 +32,7 @@ Flyway migration:
 
 It is Supabase-specific because it references `auth.users`, `auth.uid()` and the `authenticated` database role.
 
-Configure the backend with the private PostgreSQL connection values described in `backend/.env.example`. Keep the database password only on the backend host. The backend switches to the `authenticated` role with transaction-local claims for each user-scoped transaction. Do not expose the database credential to the browser.
+Configure the backend with the private PostgreSQL connection values described in `backend/.env.example` and [Render Deployment](RENDER-DEPLOYMENT.md). For Render, use the Supabase Session pooler values copied from the project's Connect panel. Keep the database password only on the backend host. The backend switches to the `authenticated` role with transaction-local claims for each user-scoped transaction. Do not expose the database credential to the browser.
 
 The database connection user must be able to create tables, indexes, RLS policies and grants in the public schema. Flyway applies the migration on backend startup.
 
@@ -48,7 +48,7 @@ These three values enable live authentication. If left blank, the website contin
 
 The Supabase anon key is public by design. Security depends on JWT validation, backend authorization and PostgreSQL RLS, not hiding this key.
 
-### 4. Configure backend environment variables
+### 4. Deploy and configure the backend environment variables\n\nThe repository includes `backend/Dockerfile` and a root `render.yaml` Blueprint. Follow [Render Deployment](RENDER-DEPLOYMENT.md) to create the Singapore-hosted Java API and configure its private database connection.
 
 Set these on the Java backend host:
 

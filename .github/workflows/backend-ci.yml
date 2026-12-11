@@ -37,3 +37,5 @@ jobs:
           cache: maven
       - name: Build and test backend
         run: mvn -B -ntp -f backend/pom.xml test
+      - name: Validate backend Docker image
+        run: docker build -t campussphere-api:ci ./backend

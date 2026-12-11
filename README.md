@@ -19,9 +19,9 @@ CampusSphere is a university academic workspace and course-collaboration platfor
 
 The authentication branch introduces Supabase email/password registration, Spring Security JWT verification, PostgreSQL student profiles, and per-user notes/tasks with RLS.
 
-To enable live accounts, follow [Authentication and Database Setup](docs/AUTH-AND-DATABASE-SETUP.md).
+The Supabase project URL and publishable key are configured in the frontend. For the remaining Java API hosting and private database setup, follow [Render Deployment](docs/RENDER-DEPLOYMENT.md) and [Authentication and Database Setup](docs/AUTH-AND-DATABASE-SETUP.md).
 
-The frontend continues to run in demo mode until `frontend/js/config.js` is configured with the public Supabase URL, public anon key and deployed backend URL.
+The frontend continues to run in demo mode until `frontend/js/config.js` contains the deployed backend URL as well. The current UI refresh improves readability, page hierarchy and form controls.
 
 ## Security
 
