@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 — Authentication and personal data foundation
+
+- Added Supabase email/password registration and sign-in frontend.
+- Added Spring Security resource-server JWT validation using Supabase JWKS.
+- Added first-login student profile bootstrap.
+- Added PostgreSQL/Flyway schema for student profiles, personal notes and tasks.
+- Added row-level security policies for private student records.
+- Added authenticated notes and tasks CRUD API endpoints.
+- Connected the dashboard notes and tasks to the API when live configuration is enabled.
+- Kept browser demo mode available until cloud services are configured.
+- Added setup, API, secret-handling and implementation-status documentation.
+
 ## 0.2.0 — 2026-12-11
 
 - Added official department/semester community workspace.

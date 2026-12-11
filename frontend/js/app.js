@@ -111,8 +111,8 @@ function renderPage(page){const map={dashboard:renderDashboard,profile:renderPro
 function updateRoleUI(){document.getElementById('topName').textContent=data.role==='admin'?'Campus Admin':data.role==='acr'?'Nusrat Jahan':data.name;document.getElementById('topRole').textContent=data.role==='cr'?'Course Representative':data.role==='acr'?'Assistant Course Representative':data.role==='admin'?'Administrator':'Student';document.getElementById('topAvatar').textContent=data.role==='admin'?'A':data.role==='acr'?'N':initials(data.name);document.getElementById('roleSelect').value=data.role;document.querySelectorAll('.cr-only').forEach(e=>e.classList.toggle('hidden',!['cr','acr'].includes(data.role)));document.querySelectorAll('.admin-only').forEach(e=>e.classList.toggle('hidden',data.role!=='admin'));document.getElementById('navNoticeCount').textContent=data.notifications.filter(n=>!n.read).length}
 function modal(html){const d=document.getElementById('modal');document.getElementById('modalContent').innerHTML=`<div class="modal-inner">${html}</div>`;d.showModal()}
 function closeModal(){document.getElementById('modal').close()}
-function saveTask(){const title=document.getElementById('newTaskTitle').value.trim();if(!title)return toast('Enter a task title.');data.tasks.unshift({id:Date.now(),title,course:document.getElementById('newTaskCourse').value,due:document.getElementById('newTaskDue').value||'No deadline',priority:document.getElementById('newTaskPriority').value,done:false});persist();closeModal();renderPage('tasks');toast('Task added to your workspace.')}
-function saveNote(id=null){const title=document.getElementById('noteTitle').value.trim();if(!title)return toast('Enter a note title.');const obj={title,course:document.getElementById('noteCourse').value,body:document.getElementById('noteBody').value,updated:'Just now'};if(id){const i=data.notes.findIndex(n=>n.id===id);if(i>=0)data.notes[i]={...data.notes[i],...obj}}else data.notes.unshift({id:Date.now(),...obj});persist();closeModal();renderPage('notes');toast('Note saved.')}
+async function saveTask(){const title=document.getElementById('newTaskTitle').value.trim();if(!title)return toast('Enter a task title.');const course=document.getElementById('newTaskCourse').value,due=document.getElementById('newTaskDue').value||null,priority=document.getElementById('newTaskPriority').value;let record={id:Date.now(),title,course,due:due||'No deadline',priority,done:false};if(window.CampusSphereAuth?.isLive()){try{const saved=await window.CampusSphereAuth.createTask({title,courseCode:course,dueDate:due,priority,done:false,description:''});record={id:saved.id,title:saved.title,course:saved.courseCode,due:saved.dueDate||'No deadline',priority:saved.priority,done:saved.done}}catch(err){return toast(err.message)}}data.tasks.unshift(record);persist();closeModal();renderPage('tasks');toast(window.CampusSphereAuth?.isLive()?'Task saved to your account.':'Task added to your demo workspace.')}
+async function saveNote(id=null){const title=document.getElementById('noteTitle').value.trim();if(!title)return toast('Enter a note title.');const obj={title,course:document.getElementById('noteCourse').value,body:document.getElementById('noteBody').value,updated:'Just now'};let record={id:id||Date.now(),...obj};if(window.CampusSphereAuth?.isLive()){try{const payload={title:obj.title,courseCode:obj.course,body:obj.body};const saved=id?await window.CampusSphereAuth.updateNote(id,payload):await window.CampusSphereAuth.createNote(payload);record={id:saved.id,title:saved.title,course:saved.courseCode,body:saved.body,updated:saved.updatedAt?saved.updatedAt.slice(0,10):'Just now'}}catch(err){return toast(err.message)}}if(id){const i=data.notes.findIndex(n=>String(n.id)===String(id));if(i>=0)data.notes[i]={...data.notes[i],...record}}else data.notes.unshift(record);persist();closeModal();renderPage('notes');toast(window.CampusSphereAuth?.isLive()?'Note saved to your account.':'Note saved.') }
 function showTaskModal(){modal(`<div class="modal-head"><h2>Add academic task</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="form-grid"><div class="field full"><label>Task title</label><input id="newTaskTitle" placeholder="e.g. Complete lab report"></div><div class="field"><label>Course</label><select id="newTaskCourse">${data.courses.map(c=>`<option>${c.code}</option>`).join('')}</select></div><div class="field"><label>Due date</label><input id="newTaskDue" type="date" value="2026-12-15"></div><div class="field"><label>Priority</label><select id="newTaskPriority"><option>High</option><option selected>Medium</option><option>Low</option></select></div></div><div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveTask()">Save task</button></div>`)}
 function showNoteModal(id=null){const n=data.notes.find(x=>x.id===id);modal(`<div class="modal-head"><h2>${n?'Edit note':'Create quick note'}</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="form-grid"><div class="field full"><label>Note title</label><input id="noteTitle" value="${esc(n?.title||'')}" placeholder="Enter note title"></div><div class="field full"><label>Related course</label><select id="noteCourse">${data.courses.map(c=>`<option ${c.code===n?.course?'selected':''}>${c.code}</option>`).join('')}</select></div><div class="field full"><label>Note content</label><textarea id="noteBody" placeholder="Write your academic note...">${esc(n?.body||'')}</textarea></div></div><div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveNote(${id||'null'})">Save note</button></div>`)}
 function getVal(id){return document.getElementById(id)?.value?.trim()||''}
@@ -122,23 +122,23 @@ function publishAnnouncement(e){e.preventDefault();const a=currentAnnouncement()
 function resetAnnouncement(){renderPage('cr-announcement')}
 function renderCurrent(){const page=location.hash.replace('#','')||'dashboard';if(document.getElementById(`page-${page}`))nav(page);else nav('dashboard')}
 
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
  if(e.target.closest('#settingsTheme')){document.body.classList.toggle('dark');return;}
  const navBtn=e.target.closest('[data-page]');if(navBtn){nav(navBtn.dataset.page);return}
  const typeBtn=e.target.closest('[data-type]');if(typeBtn){document.querySelectorAll('[data-type]').forEach(b=>b.classList.toggle('selected',b===typeBtn));document.getElementById('announceType').value=typeBtn.dataset.type;document.getElementById('dynamicFields').innerHTML=dynamicFields(typeBtn.dataset.type);updateAnnouncementPreview();return}
  const pick=e.target.closest('[data-course-pick]');if(pick){document.querySelectorAll('[data-course-pick]').forEach(x=>x.classList.toggle('selected',x===pick));document.getElementById('announceCourse').value=pick.dataset.coursePick;updateAnnouncementPreview();return}
- const action=e.target.closest('[data-action]');if(!action)return;const act=action.dataset.action,id=Number(action.dataset.id);
+ const action=e.target.closest('[data-action]');if(!action)return;const rawId=action.dataset.id;const act=action.dataset.action,id=rawId&&Number.isNaN(Number(rawId))?rawId:Number(rawId);
  if(act==='add-task')showTaskModal();
  if(act==='add-note')showNoteModal();
  if(act==='edit-note')showNoteModal(id);
- if(act==='delete-note'){data.notes=data.notes.filter(n=>n.id!==id);persist();renderPage('notes');toast('Note deleted.')}
+ if(act==='delete-note'){if(window.CampusSphereAuth?.isLive()){try{await window.CampusSphereAuth.deleteNote(id)}catch(err){return toast(err.message)}}data.notes=data.notes.filter(n=>String(n.id)!==String(id));persist();renderPage('notes');toast('Note deleted.')}
  if(act==='save-material'){if(action.closest('dialog'))closeModal();saveMaterialToNotes(id);}
  if(act==='unsave-material'){data.savedMaterials=data.savedMaterials.filter(x=>x.materialId!==id);persist();renderPage('notes');toast('Removed from your personal workspace.')}
  if(act==='download-material')downloadMaterial(id);
  if(act==='join-batch'){data.batchCommunity.joined=true;persist();renderPage('batch-community');toast('You joined the official semester community.')}
  if(act==='open-batch-course'){data.selectedLibraryCourse=action.dataset.course;nav('library')}
  if(act==='manage-batch-staff')showBatchStaffModal();
- if(act==='delete-task'){data.tasks=data.tasks.filter(t=>t.id!==id);persist();renderPage('tasks');toast('Task deleted.')}
+ if(act==='delete-task'){if(window.CampusSphereAuth?.isLive()){try{await window.CampusSphereAuth.deleteTask(id)}catch(err){return toast(err.message)}}data.tasks=data.tasks.filter(t=>String(t.id)!==String(id));persist();renderPage('tasks');toast('Task deleted.')}
  if(act==='save-profile'){const v=getVal('profileName');if(v)data.name=v;persist();updateRoleUI();renderPage('profile');toast('Profile updated.')}
  if(act==='reset-announcement')resetAnnouncement();
  if(act==='preview-announcement'){updateAnnouncementPreview();toast('Announcement preview refreshed.')}
@@ -154,9 +154,9 @@ document.addEventListener('click',e=>{
  if(act==='read-all'){data.notifications.forEach(n=>n.read=true);persist();renderPage('notifications');toast('All notifications marked as read.')}
  if(act==='reset-demo'){if(confirm('Reset all local demo data to the original sample?')){localStorage.removeItem(KEY);data=structuredClone(seed);persist();nav('dashboard');toast('Demo data reset.') }}
 });
-document.addEventListener('change',e=>{
+document.addEventListener('change',async e=>{
  if(e.target.id==='roleSelect'){data.role=e.target.value;persist();updateRoleUI();if(data.role==='cr'||data.role==='acr')nav('cr');else if(data.role==='admin')nav('admin');else nav('dashboard');toast(`Preview role changed to ${data.role}.`)}
- if(e.target.matches('.task-check')){const t=data.tasks.find(x=>x.id===Number(e.target.dataset.task));if(t)t.done=e.target.checked;persist();const p=document.querySelector('.page.active').id.replace('page-','');renderPage(p)}
+ if(e.target.matches('.task-check')){const rawTaskId=e.target.dataset.task;const taskId=Number.isNaN(Number(rawTaskId))?rawTaskId:Number(rawTaskId);const t=data.tasks.find(x=>String(x.id)===String(taskId));if(t){t.done=e.target.checked;if(window.CampusSphereAuth?.isLive()){try{await window.CampusSphereAuth.updateTask(t.id,{title:t.title,courseCode:t.course,description:'',dueDate:t.due==='No deadline'?null:t.due,priority:t.priority,done:t.done})}catch(err){t.done=!t.done;e.target.checked=t.done;return toast(err.message)}}}persist();const p=document.querySelector('.page.active').id.replace('page-','');renderPage(p)}
  if(e.target.id==='materialSearch'){const v=e.target.value;document.getElementById('page-library').innerHTML=renderLibrary(v)}
  if(e.target.id==='libraryCourseFilter'){data.selectedLibraryCourse=e.target.value;persist();document.getElementById('page-library').innerHTML=renderLibrary(getVal('materialSearch'))}
  if(e.target.id==='announceCourse')updateAnnouncementPreview();
@@ -174,6 +174,21 @@ function showBatchStaffModal(){modal(`<div class="modal-head"><h2>Assign semeste
 window.saveBatchStaff=function(){const cr=getVal('batchCrName');const acrs=[...document.querySelectorAll('.batch-acr-check:checked')].map(x=>x.value).filter(n=>n!==cr);if(!cr)return toast('Select a CR.');data.batchCommunity.cr=cr;data.batchCommunity.acrs=acrs;persist();closeModal();renderPage('admin');toast('Demo CR/ACR appointments updated.')};
 window.addMaterial=async function(){if(!canManageBatch())return toast('Only an appointed CR, ACR or administrator can publish shared materials.');const title=getVal('matTitle'),f=document.getElementById('matFile')?.files?.[0],course=getVal('matCourse'),category=getVal('matCategory');if(!title)return toast('Enter a material title.');if(!course||!category)return toast('Select a course and category.');if(f&&f.size>20*1024*1024)return toast('The local preview limit is 20 MB per file.');const id=Date.now();let blobKey=null;if(f){try{await storeLocalFile(`material-${id}`,f);blobKey=`material-${id}`}catch(err){return toast('Could not save the file in this browser. Try the local web launcher or use cloud storage later.')}}const record={id,title,course,category,format:f?f.name.split('.').pop().toUpperCase():'LINK',size:f?formatBytes(f.size):'No file attached',uploader:data.role==='acr'?'Nusrat Jahan':data.name,date:new Date().toLocaleDateString(),semester:data.batchCommunity.semester,communityId:data.batchCommunity.id,description:getVal('matDescription'),fileName:f?.name||null,blobKey,status:'Published'};data.materials.unshift(record);persist();closeModal();renderPage('batch-community');toast('Material published to '+course+'. Students can save it to My Notes.')};
 window.addGroup=function(){const n=getVal('groupName');if(!n)return toast('Enter a group name.');data.groups.unshift({id:Date.now(),name:n,members:1,kind:getVal('groupType'),role:'Owner'});persist();closeModal();renderPage('groups');toast('Demo study group created.')};
+window.addEventListener('campussphere:authenticated',async function(event){
+ const profile=event.detail&&event.detail.profile;if(!profile)return;
+ data.name=profile.fullName||data.name;data.studentId=profile.studentId||data.studentId;data.department=profile.department||data.department;data.semester=profile.semester||data.semester;
+ const role=String(profile.role||'STUDENT').toUpperCase();data.role=role==='CR'?'cr':role==='ACR'?'acr':(role==='PLATFORM_ADMIN'||role==='DEPARTMENT_ADMIN')?'admin':'student';
+ if(window.CampusSphereAuth?.isLive()){
+  try{
+   const results=await Promise.all([window.CampusSphereAuth.listNotes(),window.CampusSphereAuth.listTasks()]);
+   data.notes=results[0].map(n=>({id:n.id,title:n.title,course:n.courseCode,body:n.body,updated:n.updatedAt?n.updatedAt.slice(0,10):'Recently'}));
+   data.tasks=results[1].map(t=>({id:t.id,title:t.title,course:t.courseCode,due:t.dueDate||'No deadline',priority:t.priority,done:t.done}));
+   data.files=[];data.events=[];data.savedMaterials=[];
+   persist();
+  }catch(err){toast('Signed in, but workspace data could not be loaded: '+err.message)}
+ }
+ updateRoleUI();nav('dashboard');
+});
 window.addEventListener('hashchange',renderCurrent);
 // Bind sidebar and other data-page buttons, using delegation above.
 updateRoleUI();renderCurrent();

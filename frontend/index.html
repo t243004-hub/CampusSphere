@@ -85,11 +85,15 @@
         <section class="page" id="page-integrations"></section>
         <section class="page" id="page-settings"></section>
       </div>
-      <footer class="app-footer"><span>CampusSphere</span><span>Academic life, organized.</span><span>Interactive prototype · Demo data only</span></footer>
+      <footer class="app-footer"><span>CampusSphere</span><span>Academic life, organized.</span><span>Student workspace · Live accounts require project configuration</span></footer>
     </main>
   </div>
+  <div id="authGate" class="auth-gate" hidden></div>
   <div class="toast-region" id="toastRegion" aria-live="polite"></div>
   <dialog id="modal" class="modal"><div id="modalContent"></div></dialog>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
 </body>
 </html>

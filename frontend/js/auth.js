@@ -1,0 +1,231 @@
+(function () {
+  "use strict";
+
+  var config = window.CAMPUSSPHERE_CONFIG || {};
+  var client = null;
+  var currentSession = null;
+  var currentProfile = null;
+  var live = false;
+
+  function configured() {
+    return Boolean(config.supabaseUrl && config.supabaseAnonKey && config.apiBaseUrl
+      && config.supabaseUrl.indexOf("YOUR_") === -1
+      && config.apiBaseUrl.indexOf("YOUR_") === -1);
+  }
+
+  async function apiRequest(path, options) {
+    if (!client) throw new Error("Supabase authentication is not configured.");
+    var sessionResult = await client.auth.getSession();
+    var activeSession = sessionResult.data && sessionResult.data.session;
+    if (!activeSession) throw new Error("Your session has expired. Please sign in again.");
+    currentSession = activeSession;
+
+    var requestOptions = options || {};
+    var headers = Object.assign({}, requestOptions.headers || {}, {
+      "Authorization": "Bearer " + activeSession.access_token,
+      "Accept": "application/json"
+    });
+    if (requestOptions.body) headers["Content-Type"] = "application/json";
+    var response = await fetch(config.apiBaseUrl.replace(/\/$/, "") + path, {
+      method: requestOptions.method || "GET",
+      headers: headers,
+      body: requestOptions.body
+    });
+    if (!response.ok) {
+      var detail = "Request failed (" + response.status + ").";
+      try {
+        var payload = await response.json();
+        detail = payload.detail || payload.message || payload.error || detail;
+      } catch (ignore) { }
+      throw new Error(detail);
+    }
+    if (response.status === 204) return null;
+    return response.json();
+  }
+
+  window.CampusSphereAuth = {
+    isLive: function () { return live; },
+    profile: function () { return currentProfile; },
+    api: apiRequest,
+    listNotes: function () { return apiRequest("/api/notes"); },
+    createNote: function (note) {
+      return apiRequest("/api/notes", { method: "POST", body: JSON.stringify(note) });
+    },
+    updateNote: function (id, note) {
+      return apiRequest("/api/notes/" + encodeURIComponent(id), { method: "PUT", body: JSON.stringify(note) });
+    },
+    deleteNote: function (id) {
+      return apiRequest("/api/notes/" + encodeURIComponent(id), { method: "DELETE" });
+    },
+    listTasks: function () { return apiRequest("/api/tasks"); },
+    createTask: function (task) {
+      return apiRequest("/api/tasks", { method: "POST", body: JSON.stringify(task) });
+    },
+    updateTask: function (id, task) {
+      return apiRequest("/api/tasks/" + encodeURIComponent(id), { method: "PUT", body: JSON.stringify(task) });
+    },
+    deleteTask: function (id) {
+      return apiRequest("/api/tasks/" + encodeURIComponent(id), { method: "DELETE" });
+    },
+    signOut: async function () {
+      if (client) await client.auth.signOut();
+      window.location.reload();
+    }
+  };
+
+  function renderGate(mode, message, success) {
+    var gate = document.getElementById("authGate");
+    if (!gate) return;
+    var isRegister = mode === "register";
+    var html = '<div class="auth-card">'
+      + '<div class="auth-brand"><span class="auth-brand-mark">✦</span><span>CampusSphere</span></div>'
+      + '<div class="auth-eyebrow">YOUR UNIVERSITY WORKSPACE</div>'
+      + '<h1>' + (isRegister ? "Create your student account" : "Welcome back") + '</h1>'
+      + '<p class="auth-subtitle">' + (isRegister ? "Set up your academic workspace." : "Sign in to access your personal and shared academic workspace.") + '</p>'
+      + (message ? '<div class="auth-message ' + (success ? "success" : "error") + '">' + escapeHtml(message) + '</div>' : "")
+      + '<div class="auth-tabs"><button type="button" data-auth-mode="login" class="' + (!isRegister ? "active" : "") + '">Sign in</button><button type="button" data-auth-mode="register" class="' + (isRegister ? "active" : "") + '">Create account</button></div>'
+      + '<form id="authForm" novalidate>'
+      + (isRegister
+        ? '<div class="auth-field"><label for="authFullName">Full name</label><input id="authFullName" name="fullName" autocomplete="name" required maxlength="100" placeholder="Your full name"></div>'
+          + '<div class="auth-field"><label for="authStudentId">Student ID</label><input id="authStudentId" name="studentId" maxlength="60" placeholder="University student ID"></div>'
+          + '<div class="auth-grid"><div class="auth-field"><label for="authDepartment">Department</label><input id="authDepartment" name="department" maxlength="120" placeholder="e.g. EEE"></div>'
+          + '<div class="auth-field"><label for="authSemester">Semester</label><input id="authSemester" name="semester" maxlength="60" placeholder="e.g. 5th Semester"></div></div>'
+        : "")
+      + '<div class="auth-field"><label for="authEmail">University email</label><input id="authEmail" name="email" type="email" autocomplete="email" required placeholder="name@university.edu"></div>'
+      + '<div class="auth-field"><label for="authPassword">Password</label><input id="authPassword" name="password" type="password" autocomplete="' + (isRegister ? "new-password" : "current-password") + '" required minlength="8" placeholder="At least 8 characters"></div>'
+      + '<button class="auth-submit" type="submit">' + (isRegister ? "Create account" : "Sign in") + '</button>'
+      + '</form><p class="auth-footnote">Your account is secured by Supabase authentication. Your profile role is assigned by the platform, not by registration.</p>'
+      + '<div class="auth-config-hint">CampusSphere live authentication is enabled. If sign-in cannot reach the API, check the project configuration and backend status.</div>'
+      + '</div>';
+    gate.innerHTML = html;
+    gate.hidden = false;
+
+    gate.querySelectorAll("[data-auth-mode]").forEach(function (button) {
+      button.addEventListener("click", function () { renderGate(button.dataset.authMode); });
+    });
+
+    var form = document.getElementById("authForm");
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var submit = form.querySelector(".auth-submit");
+      submit.disabled = true;
+      submit.textContent = isRegister ? "Creating account…" : "Signing in…";
+      var email = document.getElementById("authEmail").value.trim();
+      var password = document.getElementById("authPassword").value;
+      try {
+        if (isRegister) {
+          var signup = await client.auth.signUp({
+            email: email,
+            password: password,
+            options: {
+              data: {
+                full_name: document.getElementById("authFullName").value.trim(),
+                student_id: document.getElementById("authStudentId").value.trim(),
+                department: document.getElementById("authDepartment").value.trim(),
+                semester: document.getElementById("authSemester").value.trim()
+              }
+            }
+          });
+          if (signup.error) throw signup.error;
+          if (!signup.data.session) {
+            renderGate("login", "Account created. Check your email to verify the address, then sign in.", true);
+            return;
+          }
+          await completeLogin(signup.data.session);
+        } else {
+          var signin = await client.auth.signInWithPassword({ email: email, password: password });
+          if (signin.error) throw signin.error;
+          await completeLogin(signin.data.session);
+        }
+      } catch (error) {
+        renderGate(mode, error.message || "Authentication failed.");
+      }
+    });
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, function (character) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character];
+    });
+  }
+
+  async function completeLogin(session) {
+    currentSession = session;
+    var profile = await apiRequest("/api/auth/me");
+    currentProfile = profile;
+    live = true;
+
+    var gate = document.getElementById("authGate");
+    if (gate) gate.hidden = true;
+    var shell = document.querySelector(".app-shell");
+    if (shell) shell.classList.remove("auth-locked");
+
+    var roleSelect = document.getElementById("roleSelect");
+    if (roleSelect) roleSelect.style.display = "none";
+
+    var profileMenu = document.querySelector(".profile-menu");
+    if (profileMenu && !document.getElementById("authLogout")) {
+      var logout = document.createElement("button");
+      logout.id = "authLogout";
+      logout.type = "button";
+      logout.className = "auth-logout";
+      logout.textContent = "Sign out";
+      logout.addEventListener("click", function () { window.CampusSphereAuth.signOut(); });
+      profileMenu.appendChild(logout);
+    }
+    if (profile && profile.fullName) {
+      var topName = document.getElementById("topName");
+      if (topName) topName.textContent = profile.fullName;
+      var topRole = document.getElementById("topRole");
+      if (topRole) topRole.textContent = (profile.role || "STUDENT").replaceAll("_", " ");
+      var avatar = document.getElementById("topAvatar");
+      if (avatar) avatar.textContent = profile.fullName.split(/\s+/).map(function (part) { return part[0]; }).join("").slice(0, 2).toUpperCase();
+    }
+    window.dispatchEvent(new CustomEvent("campussphere:authenticated", { detail: { profile: profile } }));
+  }
+
+  async function initialize() {
+    if (!configured()) {
+      window.CampusSphereAuth.mode = "demo";
+      return;
+    }
+    var gate = document.getElementById("authGate");
+    var shell = document.querySelector(".app-shell");
+    if (gate) gate.hidden = false;
+    if (shell) shell.classList.add("auth-locked");
+
+    if (!window.supabase || !window.supabase.createClient) {
+      renderGate("login", "The authentication library could not be loaded. Check your internet connection and refresh.");
+      return;
+    }
+
+    client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+
+    var stored = await client.auth.getSession();
+    if (stored.error) {
+      renderGate("login", stored.error.message);
+      return;
+    }
+    if (stored.data.session) {
+      try {
+        await completeLogin(stored.data.session);
+      } catch (error) {
+        renderGate("login", "Your Supabase session is valid, but the CampusSphere API could not complete sign-in: " + error.message);
+      }
+    } else {
+      renderGate("login");
+    }
+
+    client.auth.onAuthStateChange(function (event, newSession) {
+      currentSession = newSession;
+      if (event === "SIGNED_OUT") {
+        live = false;
+        window.location.reload();
+      }
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", initialize);
+})();

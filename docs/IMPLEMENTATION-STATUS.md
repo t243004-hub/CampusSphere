@@ -1,42 +1,31 @@
-# Implementation Status — Semester Community MVP
+# CampusSphere implementation status
 
 | Area | Status | Details |
 |---|---|---|
-| Responsive website | Implemented | Browser preview for desktop and mobile |
-| Student dashboard | Implemented | Local sample data |
-| Student profile | Demo CRUD | Name edit; identity fields are sample data |
-| Personal notes | Implemented | LocalStorage CRUD |
-| Personal tasks | Implemented | LocalStorage CRUD and completion |
-| Course list/details | Implemented | Sample courses |
-| Study groups | Demo CRUD | Local group creation |
-| Official semester community | Implemented | Sample EEE 5th Semester community |
-| Course-wise community materials | Implemented | Materials separated by course |
-| CR/ACR role previews | Implemented | Preview roles, not authenticated identities |
-| CR/ACR material publishing | Implemented | Upload metadata and browser-local file bytes |
-| One-click Save to My Notes | Implemented | Personal material references grouped by course |
-| Download preview uploads | Implemented | Uses IndexedDB file records |
-| Demo admin CR/ACR appointment editor | Implemented | Local-only sample appointment data |
-| Dynamic CR announcement wizard | Implemented | Type-specific fields, preview and publish |
-| Feed/calendar/notification records | Implemented | Browser-local demo records |
-| Department library search | Implemented | Search and course filter |
-| Google Drive | Placeholder | OAuth and Drive API not connected |
-| Telegram | Placeholder | Bot API not connected |
-| Java backend | Starter API source | In-memory sample data; not yet persistent |
-| Production authentication | Not implemented | Required before public use |
-| Shared PostgreSQL database | Not connected | Requires hosted database configuration |
-| Production cloud file storage | Not connected | Requires bucket and access policies |
-| Multi-device synchronization | Not implemented | Requires backend/database integration |
-| Production deployment | Not performed | Requires account authorization and live testing |
+| Responsive website | Implemented | GitHub Pages frontend preview |
+| Student dashboard | Demo data | Sample courses and activity |
+| Personal notes | Live backend foundation | Supabase-authenticated CRUD API and PostgreSQL RLS; requires project configuration and backend deployment |
+| Personal tasks | Live backend foundation | Supabase-authenticated CRUD API and PostgreSQL RLS; requires project configuration and backend deployment |
+| Student registration/sign-in | Implemented in frontend | Supabase email/password UI; requires Supabase URL, anon key and backend URL |
+| Backend JWT security | Implemented in source | Spring Security validates Supabase issuer, JWKS signature, expiry and audience |
+| Student profile bootstrap | Implemented in source | First authenticated API call creates a profile; role defaults to STUDENT |
+| PostgreSQL migration | Implemented in source | Flyway migration creates profile, personal note/task tables and RLS policies |
+| Batch community | Demo only | Sample EEE 5th Semester community |
+| CR/ACR previews | Demo only | Role selector remains demo-only until verified course assignments are implemented |
+| CR announcements | Partially protected API | Demo in-memory API now rejects non-CR/ACR/admin profile roles; course-specific assignment and persistence remain future work |
+| Course-wise shared materials | Demo only | Browser-local preview data |
+| One-click Save to My Notes | Demo only | Local preview references; shared database persistence to be added later |
+| File uploads | Local preview only | IndexedDB in browser; cloud storage not connected |
+| Google Drive | Placeholder | OAuth not configured |
+| Telegram | Placeholder | Bot integration not configured |
+| Multi-device synchronization | Notes/tasks backend foundation | Works only after Supabase and backend are configured and deployed |
+| Production authentication | Code implemented, not configured | Supabase project and deployment required |
+| Production deployment | Frontend only | GitHub Pages is live; Java API is not yet deployed |
 
-## Local verification
+## Verification notes
 
-- JavaScript syntax checked with `node --check`.
-- JavaScript syntax checked with Node.js.
-- Renderer smoke tests exercised the semester community, CR/ACR pages, save-to-notes behavior, course grouping and role-based upload visibility.
-- A Chromium visual launch could not be completed in the build environment, so please run the included Windows launcher for final browser verification.
-- IndexedDB upload/download is implemented in the browser; its behavior depends on the local browser profile and site origin.
-- Java backend compilation was not verified in the build environment: that environment has Java 21 and no Maven, while the project targets Java 26.
-
-## Important
-
-Do not use the local browser prototype for real student data. The role selector is a demo switch, and browser storage is not shared between users/devices. A production release requires server authentication, authorization, durable PostgreSQL persistence, cloud file storage, secure integrations and deployment.
+- GitHub Pages deployment workflow completed successfully for the static frontend.
+- The authentication/backend source was added in a separate feature branch for review.
+- No Supabase project credentials or backend hosting credentials have been supplied, so live sign-in and PostgreSQL persistence have not been activated.
+- Java 26/Maven compilation and live Supabase RLS testing still need to be run in a configured environment.
+- Do not use real student data until setup, build, authentication, authorization and RLS tests pass.
