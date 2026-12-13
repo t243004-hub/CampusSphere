@@ -58,6 +58,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_batch_one_active_cr
     WHERE membership_role = 'CR' AND status = 'ACTIVE';
 CREATE INDEX IF NOT EXISTS idx_batch_announcements_batch_created
     ON public.batch_announcements(batch_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_batch_communities_created_by
+    ON public.batch_communities(created_by);
+CREATE INDEX IF NOT EXISTS idx_batch_memberships_appointed_by
+    ON public.batch_memberships(appointed_by);
+CREATE INDEX IF NOT EXISTS idx_batch_announcements_created_by
+    ON public.batch_announcements(created_by);
 
 -- These narrowly scoped SECURITY DEFINER helpers avoid recursive membership RLS.
 -- They return booleans only, use the verified request subject, and have a fixed search_path.
@@ -158,7 +164,7 @@ USING (
     created_by = (SELECT auth.uid())
     OR app_private.is_batch_member(id)
     OR app_private.is_batch_admin(id)
-    OR invite_code = nullif(current_setting('app.batch_join_code', true), '')
+    OR invite_code = nullif((SELECT current_setting('app.batch_join_code', true)), '')
 );
 
 DROP POLICY IF EXISTS batch_communities_insert_owner ON public.batch_communities;
@@ -204,7 +210,7 @@ WITH CHECK (
         WHERE bc.id = batch_id
           AND (
               bc.created_by = (SELECT auth.uid())
-              OR bc.invite_code = nullif(current_setting('app.batch_join_code', true), '')
+              OR bc.invite_code = nullif((SELECT current_setting('app.batch_join_code', true)), '')
           )
     )
 );
