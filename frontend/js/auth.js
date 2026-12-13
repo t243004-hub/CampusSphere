@@ -13,6 +13,36 @@
       && config.apiBaseUrl.indexOf("YOUR_") === -1);
   }
 
+  function getEmailRedirectUrl() {
+    var configuredUrl = typeof config.authRedirectUrl === "string" ? config.authRedirectUrl.trim() : "";
+    return configuredUrl || (window.location.origin + window.location.pathname);
+  }
+
+  function readAuthCallbackError() {
+    var hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    var queryParams = new URLSearchParams(window.location.search);
+    var errorCode = hashParams.get("error_code") || queryParams.get("error_code");
+    var errorText = hashParams.get("error_description") || queryParams.get("error_description")
+      || hashParams.get("error") || queryParams.get("error");
+
+    if (!errorCode && !errorText) return null;
+
+    var message;
+    if (errorCode === "otp_expired") {
+      message = "This confirmation link has expired or was already used. If you can already sign in, use Sign in. Otherwise enter your email and choose Resend confirmation email to receive a fresh link.";
+    } else {
+      message = errorText
+        ? "Email confirmation could not be completed: " + errorText.replace(/\\+/g, " ")
+        : "Email confirmation could not be completed. Please sign in or request a fresh confirmation email.";
+    }
+
+    // Remove one-time error parameters so refreshing does not show the same error again.
+    try {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } catch (ignore) { }
+    return message;
+  }
+
   async function apiRequest(path, options) {
     if (!client) throw new Error("Supabase authentication is not configured.");
     var sessionResult = await client.auth.getSession();
@@ -145,7 +175,7 @@
             type: "signup",
             email: resendEmail,
             options: {
-              emailRedirectTo: window.location.origin + window.location.pathname
+              emailRedirectTo: getEmailRedirectUrl()
             }
           });
           if (resendResult.error) throw resendResult.error;
@@ -171,7 +201,7 @@
             password: password,
             options: {
               // Confirmation links must return to the deployed GitHub Pages app.
-              emailRedirectTo: window.location.origin + window.location.pathname,
+              emailRedirectTo: getEmailRedirectUrl(),
               data: {
                 full_name: document.getElementById("authFullName").value.trim(),
                 student_id: document.getElementById("authStudentId").value.trim(),
@@ -258,6 +288,7 @@
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
 
+    var callbackError = readAuthCallbackError();
     var stored = await client.auth.getSession();
     if (stored.error) {
       renderGate("login", stored.error.message);
@@ -269,6 +300,8 @@
       } catch (error) {
         renderGate("login", "Your Supabase session is valid, but the CampusSphere API could not complete sign-in: " + error.message);
       }
+    } else if (callbackError) {
+      renderGate("login", callbackError, false, true);
     } else {
       renderGate("login");
     }
