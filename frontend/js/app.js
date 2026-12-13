@@ -292,7 +292,8 @@ document.addEventListener('change',async function(event){
   catch(err){toast(err.message)}
  }
 });
-\ndocument.addEventListener('click',async e=>{
+
+document.addEventListener('click',async e=>{
  if(e.target.closest('#settingsTheme')){document.body.classList.toggle('dark');return;}
  const navBtn=e.target.closest('[data-page]');if(navBtn){nav(navBtn.dataset.page);return}
  const typeBtn=e.target.closest('[data-type]');if(typeBtn){document.querySelectorAll('[data-type]').forEach(b=>b.classList.toggle('selected',b===typeBtn));document.getElementById('announceType').value=typeBtn.dataset.type;document.getElementById('dynamicFields').innerHTML=dynamicFields(typeBtn.dataset.type);updateAnnouncementPreview();return}
