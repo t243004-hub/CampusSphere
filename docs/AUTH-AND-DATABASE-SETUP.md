@@ -26,11 +26,12 @@ This update adds the first real-account foundation: Supabase Auth for registrati
 
 ### 2. Apply the PostgreSQL migration
 
-Flyway migration:
+Flyway migrations:
 
-`backend/src/main/resources/db/migration/V1__student_auth_and_personal_workspace.sql`
+- `backend/src/main/resources/db/migration/V1__student_auth_and_personal_workspace.sql`
+- `backend/src/main/resources/db/migration/V2__optimize_rls_auth_uid_evaluation.sql`
 
-It is Supabase-specific because it references `auth.users`, `auth.uid()` and the `authenticated` database role.
+The second migration optimizes auth identity evaluation in the existing RLS policies. These are Supabase-specific because it references `auth.users`, `auth.uid()` and the `authenticated` database role.
 
 Configure the backend with the private PostgreSQL connection values described in `backend/.env.example` and [Render Deployment](RENDER-DEPLOYMENT.md). For Render, use the Supabase Session pooler values copied from the project's Connect panel. Keep the database password only on the backend host. The backend switches to the `authenticated` role with transaction-local claims for each user-scoped transaction. Do not expose the database credential to the browser.
 
