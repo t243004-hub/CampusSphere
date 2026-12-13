@@ -73,7 +73,7 @@
     }
   };
 
-  function renderGate(mode, message, success) {
+  function renderGate(mode, message, success, showResend, prefillEmail) {
     var gate = document.getElementById("authGate");
     if (!gate) return;
     var isRegister = mode === "register";
@@ -91,10 +91,12 @@
           + '<div class="auth-grid"><div class="auth-field"><label for="authDepartment">Department</label><input id="authDepartment" name="department" maxlength="120" placeholder="e.g. EEE"></div>'
           + '<div class="auth-field"><label for="authSemester">Semester</label><input id="authSemester" name="semester" maxlength="60" placeholder="e.g. 5th Semester"></div></div>'
         : "")
-      + '<div class="auth-field"><label for="authEmail">University email</label><input id="authEmail" name="email" type="email" autocomplete="email" required placeholder="name@university.edu"></div>'
+      + '<div class="auth-field"><label for="authEmail">University email</label><input id="authEmail" name="email" type="email" autocomplete="email" required placeholder="name@university.edu"' + (prefillEmail ? ' value="' + escapeHtml(prefillEmail) + '"' : '') + '></div>'
       + '<div class="auth-field"><label for="authPassword">Password</label><input id="authPassword" name="password" type="password" autocomplete="' + (isRegister ? "new-password" : "current-password") + '" required minlength="8" placeholder="At least 8 characters"></div>'
       + '<button class="auth-submit" type="submit">' + (isRegister ? "Create account" : "Sign in") + '</button>'
-      + '</form><p class="auth-footnote">Your account is secured by Supabase authentication. Your profile role is assigned by the platform, not by registration.</p>'
+      + '</form>'
+      + (showResend ? '<button class="auth-resend" type="button" data-resend-confirmation>Resend confirmation email</button>' : '')
+      + '<p class="auth-footnote">Your account is secured by Supabase authentication. Your profile role is assigned by the platform, not by registration.</p>'
       + '<div class="auth-config-hint">CampusSphere live authentication is enabled. If sign-in cannot reach the API, check the project configuration and backend status.</div>'
       + '</div>';
     gate.innerHTML = html;
@@ -103,6 +105,33 @@
     gate.querySelectorAll("[data-auth-mode]").forEach(function (button) {
       button.addEventListener("click", function () { renderGate(button.dataset.authMode); });
     });
+
+    var resendButton = gate.querySelector("[data-resend-confirmation]");
+    if (resendButton) {
+      resendButton.addEventListener("click", async function () {
+        var emailInput = document.getElementById("authEmail");
+        var resendEmail = emailInput ? emailInput.value.trim() : "";
+        if (!resendEmail) {
+          renderGate("login", "Enter your email address first, then request another confirmation email.", false, true);
+          return;
+        }
+        resendButton.disabled = true;
+        resendButton.textContent = "Sending confirmation email…";
+        try {
+          var resendResult = await client.auth.resend({
+            type: "signup",
+            email: resendEmail,
+            options: {
+              emailRedirectTo: window.location.origin + window.location.pathname
+            }
+          });
+          if (resendResult.error) throw resendResult.error;
+          renderGate("login", "A new confirmation email has been requested. Check your inbox and spam folder.", true, false, resendEmail);
+        } catch (error) {
+          renderGate("login", error.message || "Could not resend the confirmation email. Please try again later.", false, true, resendEmail);
+        }
+      });
+    }
 
     var form = document.getElementById("authForm");
     form.addEventListener("submit", async function (event) {
@@ -138,7 +167,8 @@
           await completeLogin(signin.data.session);
         }
       } catch (error) {
-        renderGate(mode, error.message || "Authentication failed.");
+        var authMessage = error.message || "Authentication failed.";
+        renderGate(mode, authMessage, false, /email not confirmed/i.test(authMessage), email);
       }
     });
   }
