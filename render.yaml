@@ -15,7 +15,7 @@ services:
       - key: SUPABASE_JWKS_URI
         value: https://fpglwdmceeipweehlkmy.supabase.co/auth/v1/.well-known/jwks.json
       - key: CORS_ALLOWED_ORIGINS
-        value: https://t243004-hub.github.io
+        value: https://t243004-hub.github.io,http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000,http://127.0.0.1:8000
       - key: DATABASE_POOL_SIZE
         value: "3"
       - key: DATABASE_URL

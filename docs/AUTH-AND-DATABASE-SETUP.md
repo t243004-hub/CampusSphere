@@ -101,4 +101,4 @@ Send the Supabase access token as `Authorization: Bearer <access_token>`.
 
 ## Signing-key compatibility
 
-This implementation uses the Supabase JWKS endpoint and therefore expects an asymmetric signing key. Projects still using a legacy symmetric HS256 signing secret need a different server-side token-validation configuration.
+This implementation uses the Supabase JWKS endpoint and trusts ES256 and RS256 access-token signatures. ES256 is Supabase's recommended asymmetric signing algorithm; RS256 remains supported for projects using RSA keys. The decoder also validates the issuer, expiry and `authenticated` audience. Projects still using a legacy symmetric HS256 signing secret need to migrate to an asymmetric signing key before this backend can validate their tokens.
