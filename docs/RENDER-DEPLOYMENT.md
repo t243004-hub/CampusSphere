@@ -8,7 +8,7 @@ This repository includes a Render Blueprint and Dockerfile for the Spring Boot A
 - Render watches the repository's `main` branch and redeploys after backend changes.
 - The health check uses `GET /api/health`.
 - Supabase JWT issuer/JWKS settings and the GitHub Pages CORS origin are preconfigured.
-- Flyway applies the database migration when the API starts.
+- Flyway applies pending database migrations when the API starts.
 
 ## Create the Render service
 
@@ -36,14 +36,16 @@ The Session pooler is selected because it supports IPv4-only hosting networks. S
 
 ## First deployment and database setup
 
-On first start:
+On application startup:
 
 1. Spring Boot connects to Supabase PostgreSQL using TLS.
-2. Flyway executes `V1__student_auth_and_personal_workspace.sql` and then `V2__optimize_rls_auth_uid_evaluation.sql`.
+2. Flyway checks the target schema and applies pending migrations.
 3. Render checks `/api/health`.
-4. The API should report healthy when startup and migration complete.
+4. The API should report healthy when startup and migrations complete.
 
-The database login must be permitted to create the required public-schema tables, indexes, RLS policies, and grants. If the migration reports permission errors, inspect the Render logs before retrying.
+The existing CampusSphere Supabase project already has the V1 tables and row-level security policies installed. The configuration baselines a non-empty database at Flyway version 1, then applies later migrations such as `V2__optimize_rls_auth_uid_evaluation.sql`. This avoids trying to recreate the existing V1 tables. On a completely empty database, Flyway runs V1 and then later migrations in order.
+
+The database login must be permitted to create the Flyway history table and run migrations that create or update the required public-schema tables, indexes, RLS policies, and grants. If a migration reports permission errors, inspect the Render logs before retrying.
 
 In Supabase Authentication settings, confirm that the project's JWT signing key is asymmetric (ES256/RS256), because the API validates access tokens using the project's JWKS endpoint.
 
@@ -71,7 +73,7 @@ Render Free is suitable for a first integration test, not dependable production 
 ## Verification checklist
 
 - [ ] Render service is healthy at `/api/health`.
-- [ ] Flyway migration completed successfully in Render logs.
+- [ ] Flyway history table records the baseline and successful pending migrations.
 - [ ] Frontend `apiBaseUrl` points to the deployed API.
 - [ ] Supabase Email provider is enabled.
 - [ ] Supabase redirect URL includes the GitHub Pages project URL.
