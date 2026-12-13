@@ -39,7 +39,7 @@ The Session pooler is selected because it supports IPv4-only hosting networks. S
 On first start:
 
 1. Spring Boot connects to Supabase PostgreSQL using TLS.
-2. Flyway executes `V1__student_auth_and_personal_workspace.sql`.
+2. Flyway executes `V1__student_auth_and_personal_workspace.sql` and then `V2__optimize_rls_auth_uid_evaluation.sql`.
 3. Render checks `/api/health`.
 4. The API should report healthy when startup and migration complete.
 
