@@ -43,7 +43,7 @@ On application startup:
 3. Render checks `/api/health`.
 4. The API should report healthy when startup and migrations complete.
 
-The existing CampusSphere Supabase project already has the V1 tables and row-level security policies installed. The configuration baselines a non-empty database at Flyway version 1, then applies later migrations such as `V2__optimize_rls_auth_uid_evaluation.sql`. This avoids trying to recreate the existing V1 tables. On a completely empty database, Flyway runs V1 and then later migrations in order.
+The existing CampusSphere Supabase project already has the V1 tables and row-level security policies installed. The configuration baselines a non-empty database at Flyway version 1, then applies later migrations such as `V2__optimize_rls_auth_uid_evaluation.sql`. This avoids trying to recreate the existing V1 tables. On a completely empty database, Flyway runs V1 and then later migrations in order. V3 adds batch communities, batch memberships, batch announcements and per-batch CR/ACR authorization.
 
 The database login must be permitted to create the Flyway history table and run migrations that create or update the required public-schema tables, indexes, RLS policies, and grants. If a migration reports permission errors, inspect the Render logs before retrying.
 
@@ -80,3 +80,5 @@ Render Free is suitable for a first integration test, not dependable production 
 - [ ] Registration creates an Auth user and a student profile.
 - [ ] A note and a task persist after sign-out/sign-in.
 - [ ] A second account cannot read the first account's private notes or tasks.
+- [ ] Batch membership is private to members and authorized administrators.
+- [ ] CR/ACR appointments are made only by platform or matching department administrators.

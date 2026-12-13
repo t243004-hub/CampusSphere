@@ -67,6 +67,29 @@
     deleteTask: function (id) {
       return apiRequest("/api/tasks/" + encodeURIComponent(id), { method: "DELETE" });
     },
+    listBatches: function () { return apiRequest("/api/batches"); },
+    createBatch: function (batch) {
+      return apiRequest("/api/batches", { method: "POST", body: JSON.stringify(batch) });
+    },
+    joinBatch: function (inviteCode) {
+      return apiRequest("/api/batches/join", { method: "POST", body: JSON.stringify({ inviteCode: inviteCode }) });
+    },
+    listBatchMembers: function (batchId) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/members");
+    },
+    updateBatchMemberRole: function (batchId, userId, role) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/members/" + encodeURIComponent(userId) + "/role", {
+        method: "PATCH", body: JSON.stringify({ role: role })
+      });
+    },
+    listBatchAnnouncements: function (batchId) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/announcements");
+    },
+    createBatchAnnouncement: function (batchId, announcement) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/announcements", {
+        method: "POST", body: JSON.stringify(announcement)
+      });
+    },
     signOut: async function () {
       if (client) await client.auth.signOut();
       window.location.reload();

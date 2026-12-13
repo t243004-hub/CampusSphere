@@ -94,7 +94,7 @@ Send the Supabase access token as `Authorization: Bearer <access_token>`.
 
 - The frontend role selector is a demo-only control. It is hidden after a live account signs in.
 - New accounts receive the database default role `STUDENT`. Registration metadata cannot assign CR, ACR or administrator privileges.
-- CR/ACR appointments, batch membership, course-specific permissions, shared announcements and cloud file uploads are later milestones.
+- Batch Community, batch membership and batch announcements are implemented in Flyway V3. CR/ACR appointments are batch-scoped and can only be changed by a platform administrator or a department administrator whose department matches the batch. Shared file uploads to cloud storage remain a later milestone.
 - Student ID, department and semester submitted during registration are unverified profile metadata until a university administrator validates them.
 - Existing sample courses and announcements remain demo data.
 - Do not use real student records until the backend is deployed, Supabase is configured, and authentication/RLS tests have passed.
@@ -102,3 +102,54 @@ Send the Supabase access token as `Authorization: Bearer <access_token>`.
 ## Signing-key compatibility
 
 This implementation uses the Supabase JWKS endpoint and trusts ES256 and RS256 access-token signatures. ES256 is Supabase's recommended asymmetric signing algorithm; RS256 remains supported for projects using RSA keys. The decoder also validates the issuer, expiry and `authenticated` audience. Projects still using a legacy symmetric HS256 signing secret need to migrate to an asymmetric signing key before this backend can validate their tokens.
+
+
+## Batch Community and CR/ACR management
+
+Flyway migration:
+
+`backend/src/main/resources/db/migration/V3__batch_communities_and_roles.sql`
+
+The migration creates:
+- `batch_communities`: named department/semester spaces with invitation codes.
+- `batch_memberships`: membership and a per-batch role (`STUDENT`, `CR`, `ACR`).
+- `batch_announcements`: official updates scoped to a batch.
+
+All three public tables have RLS enabled. Member directory access is restricted to active members of the same batch and matching department/platform administrators. The directory view exposes names and academic identifiers only; it does not expose email addresses. Batch roles are not read from user-editable signup metadata.
+
+A student who creates or joins a community becomes a `STUDENT`. An authorized administrator can appoint one active CR and multiple ACRs for each batch. CR and ACR permissions are independent for every batch; being a CR in one community does not grant access in another.
+
+### Bootstrap the first platform administrator
+
+New accounts deliberately receive the `STUDENT` global role. Do not set administrator roles from the browser or signup metadata.
+
+When the project owner is ready to enable appointment management, the owner may run this one-time statement manually in Supabase SQL Editor, replacing the placeholder with the confirmed account email of the trusted platform owner:
+
+```sql
+UPDATE public.student_profiles
+SET role = 'PLATFORM_ADMIN',
+    updated_at = now()
+WHERE id = (
+    SELECT id
+    FROM auth.users
+    WHERE email = 'REPLACE_WITH_TRUSTED_OWNER_EMAIL'
+      AND email_confirmed_at IS NOT NULL
+)
+AND role = 'STUDENT';
+```
+
+Only execute this for a deliberately selected trusted owner account. Do not run it for a general student account. A `DEPARTMENT_ADMIN` can appoint CR/ACR roles only for batches in the same department.
+
+### Batch API endpoints
+
+All endpoints require a valid Supabase access token as `Authorization: Bearer <access_token>`.
+
+- `GET /api/batches` — list the caller's active batch communities.
+- `POST /api/batches` — create a department/semester community. The creator is a STUDENT member.
+- `POST /api/batches/join` — join using an invitation code.
+- `GET /api/batches/{batchId}/members` — list non-sensitive profiles of batch members.
+- `PATCH /api/batches/{batchId}/members/{userId}/role` — appoint STUDENT, CR or ACR (administrator-only).
+- `GET /api/batches/{batchId}/announcements` — list batch updates.
+- `POST /api/batches/{batchId}/announcements` — publish an update (CR/ACR or authorized administrator).
+
+The backend applies transaction-local Supabase identity claims before each database operation. Do not expose the database password or a service-role key in the frontend.

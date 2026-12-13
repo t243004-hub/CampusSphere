@@ -31,5 +31,12 @@ public class RlsContext {
         entityManager.createNativeQuery("select set_config('request.jwt.claims', :claims, true)")
                 .setParameter("claims", claims).getSingleResult();
         entityManager.createNativeQuery("select set_config('role', 'authenticated', true)").getSingleResult();
+        entityManager.createNativeQuery("select set_config('app.batch_join_code', '', true)").getSingleResult();
+    }
+
+    /** Set only inside the authenticated join-code transaction; reset automatically at transaction end. */
+    public void setBatchJoinCode(String inviteCode) {
+        entityManager.createNativeQuery("select set_config('app.batch_join_code', :code, true)")
+                .setParameter("code", inviteCode).getSingleResult();
     }
 }
