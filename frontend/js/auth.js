@@ -147,6 +147,8 @@
             email: email,
             password: password,
             options: {
+              // Confirmation links must return to the deployed GitHub Pages app.
+              emailRedirectTo: window.location.origin + window.location.pathname,
               data: {
                 full_name: document.getElementById("authFullName").value.trim(),
                 student_id: document.getElementById("authStudentId").value.trim(),
