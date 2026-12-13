@@ -314,3 +314,19 @@ body.dark .auth-tabs button.active { background: #303d60; color: #c8bdff; }
   .auth-card { padding: 25px 18px; border-radius: 20px; }
   .auth-grid { grid-template-columns: 1fr; gap: 0; }
 }
+
+
+/* Email verification recovery action */
+.auth-resend {
+  width: 100%;
+  margin-top: 10px;
+  padding: 11px 13px;
+  border: 1px solid #dcd6fb;
+  border-radius: 10px;
+  background: #f7f5ff;
+  color: #6048d2;
+  font-weight: 750;
+  cursor: pointer;
+}
+.auth-resend:hover { background: #efebff; }
+.auth-resend:disabled { opacity: .65; cursor: wait; }
