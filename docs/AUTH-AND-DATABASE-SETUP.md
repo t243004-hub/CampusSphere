@@ -35,7 +35,7 @@ The second migration optimizes auth identity evaluation in the existing RLS poli
 
 Configure the backend with the private PostgreSQL connection values described in `backend/.env.example` and [Render Deployment](RENDER-DEPLOYMENT.md). For Render, use the Supabase Session pooler values copied from the project's Connect panel. Keep the database password only on the backend host. The backend switches to the `authenticated` role with transaction-local claims for each user-scoped transaction. Do not expose the database credential to the browser.
 
-The database connection user must be able to create tables, indexes, RLS policies and grants in the public schema. Flyway applies the migration on backend startup.
+The database connection user must be able to create the Flyway history table, tables, indexes, RLS policies and grants in the public schema. The current CampusSphere Supabase database already has the V1 schema installed, so Flyway baselines the existing non-empty schema at version 1 and applies later migrations. On a clean database, Flyway executes V1 and then V2 automatically at startup.
 
 ### 3. Configure public frontend values
 
