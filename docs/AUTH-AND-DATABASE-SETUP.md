@@ -20,7 +20,9 @@ This update adds the first real-account foundation: Supabase Auth for registrati
 
 1. Use the existing CampusSphere Supabase project (`fpglwdmceeipweehlkmy`).
 2. In Authentication > Providers, enable Email.
-3. Set the Site URL and redirect URLs to include `https://t243004-hub.github.io/CampusSphere/` and your local preview origin if needed.
+3. In Authentication > URL Configuration, set the **Site URL** to `https://t243004-hub.github.io/CampusSphere/`.
+4. Add `https://t243004-hub.github.io/CampusSphere/**` to the **Redirect URLs** allow list. For local development only, also add `http://localhost:3000/**` and `http://127.0.0.1:3000/**`. Keep the production Site URL set to GitHub Pages; do not set it to localhost.
+5. The frontend sends `emailRedirectTo` using `authRedirectUrl` from `frontend/js/config.js`, so email confirmations return to the deployed site even when registration was started from a local preview.
 4. Configure a reliable SMTP sender for production email verification.
 5. Use an asymmetric JWT signing key (ES256 or RS256), so the backend can validate access tokens using the JWKS endpoint.
 
