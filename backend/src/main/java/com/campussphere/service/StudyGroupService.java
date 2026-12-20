@@ -177,7 +177,7 @@ public class StudyGroupService {
         rlsContext.setStudyGroupJoinCode(inviteCode);
         UUID groupId = jdbc.query("""
                 SELECT id FROM public.study_groups
-                WHERE batch_id = ? AND invite_code = ?
+                WHERE batch_id = ? AND invite_code = ? AND visibility = 'INVITE_ONLY'
                 """, rs -> rs.next() ? rs.getObject("id", UUID.class) : null, batchId, inviteCode);
         if (groupId == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No invite-only group matches this code in your batch.");
