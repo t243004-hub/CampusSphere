@@ -95,7 +95,7 @@ class BatchResourceServiceAuthorizationTest {
     @Test
     void nonMemberCannotBrowseBatchCourseMaterials() {
         String membershipCheck =
-                "SELECT app_private.is_batch_member(?) OR app_private.is_batch_admin(?)";
+                "SELECT app_private.is_batch_member(?) OR app_private.is_batch_admin(?)\n";
         when(jdbc.queryForObject(
                 eq(membershipCheck),
                 eq(Boolean.class),
