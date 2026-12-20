@@ -21,6 +21,7 @@ jobs:
         run: |
           node --check frontend/js/app.js
           node --check frontend/js/auth.js
+          node --check frontend/js/materials.js
           node --check frontend/js/config.js
 
   backend-build:
