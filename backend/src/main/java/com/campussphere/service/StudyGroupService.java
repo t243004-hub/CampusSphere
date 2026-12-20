@@ -183,7 +183,7 @@ public class StudyGroupService {
         if (groupId == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No invite-only group matches this code in your batch.");
         }
-        return join(jwt, groupId, request);
+        return join(jwt, groupId, new JoinStudyGroupRequest(inviteCode));
     }
 
     @Transactional
