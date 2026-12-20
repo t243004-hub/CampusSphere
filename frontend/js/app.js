@@ -346,12 +346,30 @@ function renderCR(){
 }function renderAdmin(){
  if(window.CampusSphereAuth?.isLive()){
   const batches=data.batchCommunities||[];const b=data.activeBatch;
-  return heading('Administration','Administrative actions are scoped to the batches your account is authorized to manage.',b?'<button class="btn btn-primary" data-action="manage-batch-staff">Manage CR / ACR</button>':'')+
+  const roleName=String(data.profile?.role||data.role||'').toUpperCase();
+  const isBatchAdministrator=['ADMIN','PLATFORM_ADMIN','DEPARTMENT_ADMIN'].includes(roleName);
+  const adminActions=b&&isBatchAdministrator
+   ? '<button class="btn btn-light" data-action="batch-audit-log">View audit log</button><button class="btn btn-primary" data-action="manage-batch-staff">Manage CR / ACR</button>'
+   : '';
+  return heading('Administration','Administrative actions are scoped to the batches your account is authorized to manage.',adminActions)+
    '<div class="grid stats-grid">'+stat(batches.length,'Accessible batches','♧')+stat(b?.memberCount||0,'Active batch members','♧','blue')+stat((data.batchMembers||[]).filter(m=>m.membershipRole==='CR').length,'CR appointed','♛','green')+stat((data.batchMembers||[]).filter(m=>m.membershipRole==='ACR').length,'ACRs appointed','✓','orange')+'</div>'+
    '<div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">Accessible communities</h3><span class="tag">'+batches.length+'</span></div>'+(batches.map(x=>'<div class="course-row"><div class="bullet-icon">♧</div><div class="row-main"><strong>'+esc(x.name)+'</strong><span>'+esc(x.department)+' · '+esc(x.semester)+' · '+x.memberCount+' active members</span></div><span class="tag">'+esc(x.membershipRole)+'</span></div>').join('')||'<div class="empty-state">No communities are available to this administrator account.</div>')+'</div>'+
    '<div class="panel"><h3 class="panel-title">Current batch management</h3>'+(b?'<p class="muted small">'+esc(b.name)+' · '+esc(b.department)+' · '+esc(b.semester)+'</p><p class="muted small">CR and ACR appointments are stored per batch. The backend checks the administrator role and department match.</p><button class="btn btn-primary" data-action="manage-batch-staff">Manage appointments</button>':'<div class="empty-state">Join or select a batch community to manage its appointments.</div>')+'</div></div>';
  }
  return heading('Administration','Platform overview and management tools.')+'<div class="grid stats-grid">'+stat('128','Demo students','♧')+stat('4','Departments','▤','blue')+stat(data.courses.length,'Courses','▱','green')+stat('3.8 GB','Illustrative storage','☁','orange')+'</div><div class="grid two-col"><div class="panel"><h3 class="panel-title">Management areas</h3>'+['Universities & Departments','Courses & Enrollments','CR Assignments','Student Verification','Materials Moderation','Storage & Audit Logs'].map(x=>'<div class="course-row"><div class="bullet-icon">⚙</div><div class="row-main"><strong>'+x+'</strong><span>Management section preview</span></div><span class="tag">Planned</span></div>').join('')+'</div><div class="panel"><h3 class="panel-title">Important</h3><div class="notice-box">Administrative features require a verified administrator account and server-side authorization.</div></div></div>';
+}
+
+async function openBatchAuditLog(batchId){
+ try{
+  const entries=await window.CampusSphereAuth.listBatchAuditLog(batchId,50);
+  const rows=(Array.isArray(entries)?entries:[]).map(entry=>{
+   const date=entry.createdAt?new Date(entry.createdAt).toLocaleString():'';
+   const metadata=entry.metadata?'<details><summary>Details</summary><pre class="audit-metadata">'+esc(entry.metadata)+'</pre></details>':'';
+   return '<div class="audit-entry"><div class="audit-entry-main"><strong>'+esc(entry.summary)+'</strong><span>'+esc(entry.actorName||'Unknown actor')+' · '+esc(date)+'</span><span class="small muted">'+esc(entry.action)+' · '+esc(entry.entityType)+'</span>'+metadata+'</div></div>';
+  }).join('');
+  modal('<div class="modal-head"><div><h2>Batch audit log</h2><span class="small muted">Recent administrative and academic changes. Maximum 50 entries.</span></div><button class="close-btn" onclick="closeModal()">×</button></div>'+
+   '<div class="audit-list">'+(rows||'<div class="empty-state">No audited changes have been recorded for this batch yet.</div>')+'</div>');
+ }catch(err){toast(err.message)}
 }
 
 function renderNotifications(){
@@ -422,7 +440,8 @@ document.addEventListener('click',async e=>{
  if(act==='open-saved-material')window.CampusSphereMaterials?.download(id);
  if(act==='join-batch'){if(window.CampusSphereAuth?.isLive()){showBatchJoinModal()}else{data.batchCommunity.joined=true;persist();renderPage('batch-community');toast('You joined the official semester community.')}}
  if(act==='open-batch-course'){data.selectedLibraryCourse=action.dataset.course;nav('library')}
- if(act==='manage-batch-staff')showBatchStaffModal();
+ if(act==='batch-audit-log'&&window.CampusSphereAuth?.isLive()&&data.activeBatch)openBatchAuditLog(data.activeBatch.id);
+  if(act==='manage-batch-staff')showBatchStaffModal();
  if(act==='create-batch')showBatchCreateModal();
  if(act==='create-batch-announcement')showBatchAnnouncementModal();
  if(act==='copy-batch-code'){const code=action.dataset.code||'';if(code&&navigator.clipboard?.writeText){navigator.clipboard.writeText(code).then(()=>toast('Invite code copied.')).catch(()=>toast('Invite code: '+code))}else toast('Invite code: '+code)}

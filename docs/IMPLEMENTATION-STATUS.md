@@ -16,12 +16,12 @@ Updated: December 21, 2026
 | Batch feed and calendar | This release | Frontend reads live batch announcement and event records |
 | Member notifications | Live | Database-generated personal notifications with per-user read state; recipient-only read updates |
 | Flyway metadata privileges | This release | Public client roles lose direct privileges; RLS advisory remains for owner-policy review |
-| Study groups | This release | Batch-scoped open/invite-only groups, owner membership, discussion posts, comments and member lists |
+| Study groups | Live | Batch-scoped open/invite-only groups, owner membership, discussion posts, comments and member lists |
 | Personal cloud files | Demo | Personal file storage and quotas remain to be implemented |
 | Google Drive | Not configured | Requires OAuth client and authorized Drive access |
 | Telegram | Not configured | Requires bot token and secure account linking |
 | University/department/course catalogue | Not implemented | Live structure is currently based on semester batch and batch course list |
-| Administration | Partially live | CR/ACR appointments are live; full university, course and enrollment management remain |
+| Audit trail | This release | Append-only, administrator-only records for batch role, announcement, course, material and study-group changes |\n| Administration | Partially live | CR/ACR appointments and batch audit trail are live; full university, course and enrollment management remain |
 | Deployment | Live | GitHub Pages frontend and Render backend; schema changes use Flyway |
 
 ## Verified production security

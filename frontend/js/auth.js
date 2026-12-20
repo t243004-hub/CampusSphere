@@ -127,6 +127,9 @@
         method: "POST", body: JSON.stringify(announcement)
       });
     },
+    listBatchAuditLog: function (batchId, limit) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/audit-log?limit=" + encodeURIComponent(limit || 50));
+    },
     listStudyGroups: function (batchId) {
       return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/study-groups");
     },
