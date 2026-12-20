@@ -11,17 +11,16 @@
 
 ## Current implementation wave
 
-1. Persist per-user notifications from published batch announcements.
-2. Connect the live feed and academic calendar to persisted batch announcements.
-3. Remove public-client privileges from Flyway migration metadata and restrict direct execution of trigger-only SECURITY DEFINER routines.
-4. Validate the API, RLS behavior and deployment through CI and live Supabase checks.
+1. Implement persistent study groups scoped to the selected semester batch.
+2. Support open and invite-only joining, owner controls, discussion posts and replies.
+3. Validate membership isolation with backend tests and Supabase RLS checks.
 
 ## Remaining product work
 
 1. University, department, academic term, course offering and student enrollment catalogue.
 2. Course-specific CR/ACR assignments and course-level permissions.
 3. Announcement edit/cancel workflow and a dedicated personal calendar.
-4. Study groups with memberships, discussions, comments and file sharing.
+4. Study group file sharing and attachment moderation.
 5. Personal cloud file storage, quotas, signed URLs and file safety scanning.
 6. Administrative audit log for role appointments, announcements and moderation.
 7. Personal notification preferences, delivery logs and scheduled reminders.

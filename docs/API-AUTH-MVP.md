@@ -65,3 +65,18 @@ Create/update body:
 - PATCH /api/notifications/read-all — mark all of the signed-in user's notifications as read.
 
 A database trigger creates one notification for every other active batch member when a published announcement is inserted. Each user can select and update only their own read state.
+
+
+## Study groups
+
+- GET /api/batches/{batchId}/study-groups — list groups visible inside an active batch.
+- POST /api/batches/{batchId}/study-groups — create an OPEN or INVITE_ONLY group; creator becomes OWNER.
+- POST /api/study-groups/{groupId}/join — join an open group or provide an invite code for an invite-only group.
+- GET /api/study-groups/{groupId}/members — list active group members.
+- GET /api/study-groups/{groupId}/posts — list recent discussion posts.
+- POST /api/study-groups/{groupId}/posts — publish a discussion post.
+- GET/POST /api/study-groups/{groupId}/posts/{postId}/comments — read and add replies.
+- POST /api/study-groups/{groupId}/leave — leave a group as a member.
+- DELETE /api/study-groups/{groupId} — delete a group as its owner or a batch administrator.
+
+All routes require a Supabase-authenticated account. Group membership also requires active membership in the group’s batch. Private groups are only disclosed to their members or when the joining request supplies the correct invite code.
