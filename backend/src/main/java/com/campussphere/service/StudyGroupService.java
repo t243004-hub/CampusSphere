@@ -165,6 +165,27 @@ public class StudyGroupService {
     }
 
     @Transactional
+    public StudyGroupResponse joinByInviteCode(Jwt jwt, UUID batchId, JoinStudyGroupRequest request) {
+        UUID userId = authenticatedUser(jwt);
+        rlsContext.apply(userId);
+        requireBatchMember(batchId);
+        String inviteCode = request == null || request.inviteCode() == null
+                ? "" : request.inviteCode().trim().toUpperCase(Locale.ROOT);
+        if (inviteCode.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter the study group invite code.");
+        }
+        rlsContext.setStudyGroupJoinCode(inviteCode);
+        UUID groupId = jdbc.query("""
+                SELECT id FROM public.study_groups
+                WHERE batch_id = ? AND invite_code = ?
+                """, rs -> rs.next() ? rs.getObject("id", UUID.class) : null, batchId, inviteCode);
+        if (groupId == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No invite-only group matches this code in your batch.");
+        }
+        return join(jwt, groupId, request);
+    }
+
+    @Transactional
     public List<BatchMemberResponse> members(Jwt jwt, UUID groupId) {
         UUID userId = authenticatedUser(jwt);
         rlsContext.apply(userId);

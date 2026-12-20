@@ -43,6 +43,13 @@ public class StudyGroupController {
         return service.join(jwt, groupId, request);
     }
 
+    @PostMapping("/api/batches/{batchId}/study-groups/join")
+    public StudyGroupResponse joinByInviteCode(@AuthenticationPrincipal Jwt jwt,
+                                                @PathVariable UUID batchId,
+                                                @Valid @RequestBody JoinStudyGroupRequest request) {
+        return service.joinByInviteCode(jwt, batchId, request);
+    }
+
     @GetMapping("/api/study-groups/{groupId}/members")
     public List<BatchMemberResponse> members(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID groupId) {
         return service.members(jwt, groupId);
