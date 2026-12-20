@@ -104,7 +104,8 @@ public class BatchResourceService {
                 SELECT c.id, c.batch_id, c.course_code, c.course_name, c.description,
                        profile.full_name AS created_by_name, c.created_at
                 FROM public.batch_courses c
-                LEFT JOIN public.student_profiles profile ON profile.id = c.created_by
+                LEFT JOIN app_private.batch_member_profiles profile
+                       ON profile.batch_id = c.batch_id AND profile.user_id = c.created_by
                 WHERE c.batch_id = ?
                 ORDER BY c.course_code
                 """, COURSE_MAPPER, batchId);
@@ -264,7 +265,8 @@ public class BatchResourceService {
                 JOIN public.batch_courses course
                   ON course.id = material.course_id AND course.batch_id = material.batch_id
                 JOIN public.batch_communities batch ON batch.id = material.batch_id
-                LEFT JOIN public.student_profiles profile ON profile.id = material.uploaded_by
+                LEFT JOIN app_private.batch_member_profiles profile
+                       ON profile.batch_id = material.batch_id AND profile.user_id = material.uploaded_by
                 """;
     }
 
@@ -283,7 +285,8 @@ public class BatchResourceService {
                 SELECT c.id, c.batch_id, c.course_code, c.course_name, c.description,
                        profile.full_name AS created_by_name, c.created_at
                 FROM public.batch_courses c
-                LEFT JOIN public.student_profiles profile ON profile.id = c.created_by
+                LEFT JOIN app_private.batch_member_profiles profile
+                       ON profile.batch_id = c.batch_id AND profile.user_id = c.created_by
                 WHERE c.batch_id = ? AND c.id = ?
                 """, COURSE_MAPPER, batchId, courseId);
         if (results.isEmpty()) {
