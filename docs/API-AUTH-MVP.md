@@ -72,6 +72,7 @@ A database trigger creates one notification for every other active batch member 
 - GET /api/batches/{batchId}/study-groups — list groups visible inside an active batch.
 - POST /api/batches/{batchId}/study-groups — create an OPEN or INVITE_ONLY group; creator becomes OWNER.
 - POST /api/study-groups/{groupId}/join — join an open group or provide an invite code for an invite-only group.
+- POST /api/batches/{batchId}/study-groups/join — join a private group using its invite code, without needing the group's internal ID.
 - GET /api/study-groups/{groupId}/members — list active group members.
 - GET /api/study-groups/{groupId}/posts — list recent discussion posts.
 - POST /api/study-groups/{groupId}/posts — publish a discussion post.

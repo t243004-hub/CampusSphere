@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import java.util.UUID;
 import com.campussphere.config.RlsContext;
 import com.campussphere.model.StudyGroupRequest;
+import com.campussphere.model.JoinStudyGroupByCodeRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,6 +41,17 @@ class StudyGroupServiceAuthorizationTest {
                 .thenReturn(false);
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
                 () -> service.create(jwt, BATCH_ID, new StudyGroupRequest("DSP Study Circle", "", "STUDY", "OPEN")));
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+    }
+
+    @Test
+    void nonMemberCannotJoinPrivateGroupByInviteCode() {
+        when(jdbc.queryForObject("SELECT app_private.is_batch_member(?)", Boolean.class, BATCH_ID))
+                .thenReturn(false);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.joinByInviteCode(jwt, BATCH_ID, new JoinStudyGroupByCodeRequest("ABCDE23456")));
+
         assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
     }
 
