@@ -127,6 +127,49 @@
         method: "POST", body: JSON.stringify(announcement)
       });
     },
+    listStudyGroups: function (batchId) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/study-groups");
+    },
+    createStudyGroup: function (batchId, group) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/study-groups", {
+        method: "POST", body: JSON.stringify(group)
+      });
+    },
+    joinStudyGroup: function (groupId, inviteCode) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/join", {
+        method: "POST", body: JSON.stringify({ inviteCode: inviteCode || "" })
+      });
+    },
+    joinStudyGroupByInviteCode: function (batchId, inviteCode) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/study-groups/join", {
+        method: "POST", body: JSON.stringify({ inviteCode: inviteCode || "" })
+      });
+    },
+    listStudyGroupMembers: function (groupId) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/members");
+    },
+    listStudyGroupPosts: function (groupId) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/posts");
+    },
+    createStudyGroupPost: function (groupId, content) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/posts", {
+        method: "POST", body: JSON.stringify({ content: content })
+      });
+    },
+    listStudyGroupComments: function (groupId, postId) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/posts/" + encodeURIComponent(postId) + "/comments");
+    },
+    createStudyGroupComment: function (groupId, postId, body) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/posts/" + encodeURIComponent(postId) + "/comments", {
+        method: "POST", body: JSON.stringify({ body: body })
+      });
+    },
+    leaveStudyGroup: function (groupId) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/leave", { method: "POST" });
+    },
+    deleteStudyGroup: function (groupId) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId), { method: "DELETE" });
+    },
     listBatchCourses: function (batchId) {
       return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/courses");
     },

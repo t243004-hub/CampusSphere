@@ -16,7 +16,7 @@ Updated: December 21, 2026
 | Batch feed and calendar | This release | Frontend reads live batch announcement and event records |
 | Member notifications | Live | Database-generated personal notifications with per-user read state; recipient-only read updates |
 | Flyway metadata privileges | This release | Public client roles lose direct privileges; RLS advisory remains for owner-policy review |
-| Study groups | Demo | Persistent memberships, discussions and comments remain to be implemented |
+| Study groups | This release | Batch-scoped open/invite-only groups, owner membership, discussion posts, comments and member lists |
 | Personal cloud files | Demo | Personal file storage and quotas remain to be implemented |
 | Google Drive | Not configured | Requires OAuth client and authorized Drive access |
 | Telegram | Not configured | Requires bot token and secure account linking |
@@ -31,6 +31,7 @@ Updated: December 21, 2026
 - V6 creates notifications with RLS and a database trigger; only the notification recipient can view or mark their rows read. A transaction-level two-account test confirmed the recipient can see and mark the row read while the author sees zero rows.
 - V6 revokes all direct privileges on public.flyway_schema_history from anon and authenticated. The table's RLS-disabled advisory remains until a reviewed owner-only RLS policy is designed.
 - V7 revokes direct EXECUTE on the notification trigger function from public client roles; the trigger remains owned by postgres.
+- V8 adds RLS-protected study groups, group membership, discussion posts and comments. Membership is limited to active members of the group's batch.
 
 ## External setup and governance
 
