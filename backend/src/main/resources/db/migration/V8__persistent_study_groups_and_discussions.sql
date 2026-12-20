@@ -63,7 +63,12 @@ CREATE OR REPLACE FUNCTION app_private.is_study_group_member(p_group_id uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
     SELECT EXISTS (
-        SELECT 1 FROM public.study_group_memberships membership
+        SELECT 1
+        FROM public.study_group_memberships membership
+        JOIN public.batch_memberships batch_membership
+          ON batch_membership.batch_id = membership.batch_id
+         AND batch_membership.user_id = membership.user_id
+         AND batch_membership.status = 'ACTIVE'
         WHERE membership.group_id = p_group_id
           AND membership.user_id = (SELECT auth.uid())
           AND membership.status = 'ACTIVE'
@@ -75,6 +80,10 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
     SELECT EXISTS (
         SELECT 1 FROM public.study_group_memberships membership
+        JOIN public.batch_memberships batch_membership
+          ON batch_membership.batch_id = membership.batch_id
+         AND batch_membership.user_id = membership.user_id
+         AND batch_membership.status = 'ACTIVE'
         WHERE membership.group_id = p_group_id
           AND membership.user_id = (SELECT auth.uid())
           AND membership.status = 'ACTIVE'
@@ -90,10 +99,25 @@ $$;
 CREATE OR REPLACE FUNCTION app_private.study_group_member_count(p_group_id uuid)
 RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
-    SELECT count(*)::integer
-    FROM public.study_group_memberships membership
-    WHERE membership.group_id = p_group_id
-      AND membership.status = 'ACTIVE';
+    SELECT CASE WHEN EXISTS (
+        SELECT 1 FROM public.study_groups study_group
+        WHERE study_group.id = p_group_id
+          AND (
+              (study_group.visibility = 'OPEN' AND app_private.is_batch_member(study_group.batch_id))
+              OR app_private.is_study_group_member(study_group.id)
+              OR study_group.created_by = (SELECT auth.uid())
+              OR app_private.is_batch_admin(study_group.batch_id)
+          )
+    ) THEN (
+        SELECT count(*)::integer
+        FROM public.study_group_memberships membership
+        JOIN public.batch_memberships batch_membership
+          ON batch_membership.batch_id = membership.batch_id
+         AND batch_membership.user_id = membership.user_id
+         AND batch_membership.status = 'ACTIVE'
+        WHERE membership.group_id = p_group_id
+          AND membership.status = 'ACTIVE'
+    ) ELSE 0 END;
 $$;
 
 REVOKE ALL ON FUNCTION app_private.is_study_group_member(uuid) FROM PUBLIC, anon;
