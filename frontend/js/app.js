@@ -483,7 +483,127 @@ async function downloadMaterial(id){const m=data.materials.find(x=>x.id===id);if
 function showDemoBatchStaffModal(){modal(`<div class="modal-head"><h2>Assign semester CR and ACRs</h2><button class="close-btn" onclick="closeModal()">×</button></div><p class="muted small">Demo administrator control. In the live system, appointments must be saved and enforced by the backend.</p><div class="field"><label>Course Representative</label><select id="batchCrName">${data.batchCommunity.memberNames.map(n=>`<option ${n===data.batchCommunity.cr?'selected':''}>${esc(n)}</option>`).join('')}</select></div><div class="field" style="margin-top:12px"><label>Assistant Course Representatives</label><div class="staff-picker">${data.batchCommunity.memberNames.filter(n=>n!==data.batchCommunity.cr).map(n=>`<label><input type="checkbox" class="batch-acr-check" value="${esc(n)}" ${data.batchCommunity.acrs.includes(n)?'checked':''}> ${esc(n)}</label>`).join('')}</div></div><div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveBatchStaff()">Save appointments</button></div>`)}
 window.saveBatchStaff=function(){const cr=getVal('batchCrName');const acrs=[...document.querySelectorAll('.batch-acr-check:checked')].map(x=>x.value).filter(n=>n!==cr);if(!cr)return toast('Select a CR.');data.batchCommunity.cr=cr;data.batchCommunity.acrs=acrs;persist();closeModal();renderPage('admin');toast('Demo CR/ACR appointments updated.')};
 window.addMaterial=async function(){if(window.CampusSphereAuth?.isLive())return toast('Cloud material publishing is not enabled yet. The Batch Community announcement service is live.');if(!canManageBatch())return toast('Only an appointed CR, ACR or administrator can publish shared materials.');const title=getVal('matTitle'),f=document.getElementById('matFile')?.files?.[0],course=getVal('matCourse'),category=getVal('matCategory');if(!title)return toast('Enter a material title.');if(!course||!category)return toast('Select a course and category.');if(f&&f.size>20*1024*1024)return toast('The local preview limit is 20 MB per file.');const id=Date.now();let blobKey=null;if(f){try{await storeLocalFile(`material-${id}`,f);blobKey=`material-${id}`}catch(err){return toast('Could not save the file in this browser. Try the local web launcher or use cloud storage later.')}}const record={id,title,course,category,format:f?f.name.split('.').pop().toUpperCase():'LINK',size:f?formatBytes(f.size):'No file attached',uploader:data.role==='acr'?'Nusrat Jahan':data.name,date:new Date().toLocaleDateString(),semester:data.batchCommunity.semester,communityId:data.batchCommunity.id,description:getVal('matDescription'),fileName:f?.name||null,blobKey,status:'Published'};data.materials.unshift(record);persist();closeModal();renderPage('batch-community');toast('Material published to '+course+'. Students can save it to My Notes.')};
-window.addGroup=function(){const n=getVal('groupName');if(!n)return toast('Enter a group name.');data.groups.unshift({id:Date.now(),name:n,members:1,kind:getVal('groupType'),role:'Owner'});persist();closeModal();renderPage('groups');toast('Demo study group created.')};
+window.addGroup=async function(){
+ const name=getVal('groupName');
+ if(!name)return toast('Enter a group name.');
+ if(window.CampusSphereAuth?.isLive()){
+  if(!data.activeBatch)return toast('Join a batch community before creating a group.');
+  try{
+   const saved=await window.CampusSphereAuth.createStudyGroup(data.activeBatch.id,{
+    name:name,
+    description:getVal('groupDescription'),
+    groupType:getVal('groupType'),
+    visibility:getVal('groupVisibility')
+   });
+   await refreshLiveBatchData(data.activeBatch.id);
+   closeModal();
+   renderPage('groups');
+   toast(saved.inviteCode?'Group created. Invite code: '+saved.inviteCode:'Group created successfully.');
+  }catch(err){toast(err.message)}
+  return;
+ }
+ data.groups.unshift({id:Date.now(),name:name,members:1,kind:getVal('groupType'),role:'Owner'});
+ persist();
+ closeModal();
+ renderPage('groups');
+ toast('Demo study group created.');
+};
+
+function showStudyGroupJoin(groupId){
+ const group=(data.groups||[]).find(g=>String(g.id)===String(groupId));
+ if(!group)return;
+ if(group.visibility!=='INVITE_ONLY'){joinStudyGroup(groupId,'');return}
+ modal('<div class="modal-head"><h2>Join private study group</h2><button class="close-btn" onclick="closeModal()">×</button></div>'+
+  '<p class="muted small">Enter the invite code shared by the group owner.</p>'+
+  '<div class="field"><label>Invite code</label><input id="studyGroupInviteCode" maxlength="16" placeholder="Group invite code"></div>'+
+  '<div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="submitStudyGroupJoin(\''+esc(groupId)+'\')">Join group</button></div>');
+}
+window.submitStudyGroupJoin=async function(groupId){
+ await joinStudyGroup(groupId,getVal('studyGroupInviteCode'));
+};
+async function joinStudyGroup(groupId,inviteCode){
+ try{
+  await window.CampusSphereAuth.joinStudyGroup(groupId,inviteCode||'');
+  await refreshLiveBatchData(data.activeBatchId);
+  closeModal();
+  renderPage('groups');
+  toast('You joined the study group.');
+ }catch(err){toast(err.message)}
+}
+
+async function openStudyGroup(groupId){
+ try{
+  const group=(data.groups||[]).find(g=>String(g.id)===String(groupId));
+  if(!group)return;
+  const [posts,members]=await Promise.all([
+   window.CampusSphereAuth.listStudyGroupPosts(groupId),
+   window.CampusSphereAuth.listStudyGroupMembers(groupId)
+  ]);
+  const comments=await Promise.all(posts.map(post=>window.CampusSphereAuth.listStudyGroupComments(groupId,post.id)));
+  const postHtml=posts.map((post,index)=>{
+   const replies=(comments[index]||[]).map(comment=>
+    '<div class="group-comment"><strong>'+esc(comment.authorName||'Member')+'</strong><p>'+esc(comment.body)+'</p><span class="small muted">'+esc((comment.createdAt||'').slice(0,16).replace('T',' '))+'</span></div>'
+   ).join('');
+   return '<div class="group-post"><div class="panel-head"><strong>'+esc(post.authorName||'Member')+'</strong><span class="small muted">'+esc((post.createdAt||'').slice(0,16).replace('T',' '))+'</span></div>'+
+    '<p>'+esc(post.content)+'</p><div class="group-comments">'+(replies||'<span class="small muted">No replies yet.</span>')+'</div>'+
+    '<button class="action-link" data-action="group-add-comment" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Reply</button></div>';
+  }).join('');
+  const memberHtml=members.map(member=>
+   '<div class="team-row"><div class="avatar">'+initials(member.fullName)+'</div><div class="row-main"><strong>'+esc(member.fullName)+'</strong></div><span class="tag">'+esc(member.membershipRole)+'</span></div>'
+  ).join('');
+  const owner=group.memberRole==='OWNER';
+  modal('<div class="modal-head"><div><h2>'+esc(group.name)+'</h2><span class="small muted">'+esc(group.description||'')+'</span></div><button class="close-btn" onclick="closeModal()">×</button></div>'+
+   '<div class="group-thread"><div class="group-thread-main"><div class="field"><label>Start a discussion</label><textarea id="groupPostContent" maxlength="4000" placeholder="Share a question, idea or study update..."></textarea></div>'+
+   '<div class="form-actions"><button class="btn btn-primary" onclick="submitGroupPost(\''+esc(groupId)+'\')">Publish post</button></div>'+
+   (postHtml||'<div class="empty-state">No posts yet. Start the first discussion.</div>')+'</div><aside class="group-thread-side"><span class="tag green">'+group.memberCount+' members</span><h3>Members</h3>'+memberHtml+
+   (group.inviteCode?'<div class="notice-box" style="margin-top:12px">Invite code: <strong>'+esc(group.inviteCode)+'</strong></div>':'')+
+   (owner?'<button class="btn btn-outline" style="margin-top:12px" data-action="group-delete" data-id="'+esc(groupId)+'">Delete group</button>':'<button class="btn btn-outline" style="margin-top:12px" data-action="group-leave" data-id="'+esc(groupId)+'">Leave group</button>')+
+   '</aside></div>');
+ }catch(err){toast(err.message)}
+}
+window.submitGroupPost=async function(groupId){
+ const content=getVal('groupPostContent');
+ if(!content)return toast('Write a post first.');
+ try{
+  await window.CampusSphereAuth.createStudyGroupPost(groupId,content);
+  await openStudyGroup(groupId);
+ }catch(err){toast(err.message)}
+};
+
+function showGroupCommentModal(groupId,postId){
+ modal('<div class="modal-head"><h2>Reply to discussion</h2><button class="close-btn" onclick="closeModal()">×</button></div>'+
+  '<div class="field"><label>Comment</label><textarea id="groupCommentBody" maxlength="2000" placeholder="Add a helpful reply..."></textarea></div>'+
+  '<div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="submitGroupComment(\''+esc(groupId)+'\',\''+esc(postId)+'\')">Post reply</button></div>');
+}
+window.submitGroupComment=async function(groupId,postId){
+ const body=getVal('groupCommentBody');
+ if(!body)return toast('Write a reply first.');
+ try{
+  await window.CampusSphereAuth.createStudyGroupComment(groupId,postId,body);
+  await openStudyGroup(groupId);
+ }catch(err){toast(err.message)}
+};
+async function leaveStudyGroup(groupId){
+ if(!confirm('Leave this study group?'))return;
+ try{
+  await window.CampusSphereAuth.leaveStudyGroup(groupId);
+  await refreshLiveBatchData(data.activeBatchId);
+  closeModal();
+  renderPage('groups');
+  toast('You left the group.');
+ }catch(err){toast(err.message)}
+}
+async function deleteStudyGroup(groupId){
+ if(!confirm('Delete this group and its discussions permanently?'))return;
+ try{
+  await window.CampusSphereAuth.deleteStudyGroup(groupId);
+  await refreshLiveBatchData(data.activeBatchId);
+  closeModal();
+  renderPage('groups');
+  toast('Study group deleted.');
+ }catch(err){toast(err.message)}
+}
+
 window.addEventListener('campussphere:authenticated',async function(event){
  const profile=event.detail&&event.detail.profile;if(!profile)return;
  data.name=profile.fullName||data.name;data.studentId=profile.studentId||data.studentId;data.department=profile.department||data.department;data.semester=profile.semester||data.semester;
