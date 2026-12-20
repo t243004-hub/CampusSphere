@@ -39,3 +39,8 @@ The first browser upload flow supports PDF, Word, PowerPoint, Excel, PNG/JPG, te
 Flyway migration: V4__batch_course_materials_and_saved_notes.sql.
 
 It creates batch_courses, batch_materials, the private storage bucket and Storage RLS policies, and adds personal_notes.source_material_id for idempotent one-click saves.
+
+
+## Follow-up migration
+
+Migration V5 fixes the Storage path-validation helper installed by V4. V5 uses unambiguous PL/pgSQL variable names for batch and course identifiers. It is intentionally a forward migration: do not edit V4 after it has been recorded in an environment's Flyway history.
