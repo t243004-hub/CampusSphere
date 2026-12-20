@@ -97,6 +97,13 @@
     deleteTask: function (id) {
       return apiRequest("/api/tasks/" + encodeURIComponent(id), { method: "DELETE" });
     },
+    listNotifications: function () { return apiRequest("/api/notifications"); },
+    markNotificationRead: function (id) {
+      return apiRequest("/api/notifications/" + encodeURIComponent(id) + "/read", { method: "PATCH" });
+    },
+    markAllNotificationsRead: function () {
+      return apiRequest("/api/notifications/read-all", { method: "PATCH" });
+    },
     listBatches: function () { return apiRequest("/api/batches"); },
     createBatch: function (batch) {
       return apiRequest("/api/batches", { method: "POST", body: JSON.stringify(batch) });
