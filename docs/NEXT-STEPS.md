@@ -1,49 +1,38 @@
 # CampusSphere — Development Roadmap
 
-## Current local MVP
+## Live foundation already deployed
 
-Implemented in this package:
-- Responsive student dashboard and navigation.
-- Student / CR / ACR / Admin demonstration role switcher.
-- Personal profile, notes and tasks.
-- Course list and course detail preview.
-- Official department-semester community.
-- Course-wise shared material sections.
-- CR/ACR dashboard preview and sample staff appointments.
-- CR/ACR material upload with browser-local file storage.
-- One-click save of shared material references into personal notes, grouped by course.
-- Local file download for uploaded preview files.
-- Dynamic announcement wizard, preview and local publishing.
-- Feed, calendar and in-app notification records.
-- Department library search and course filter.
-- Study-group demo creation.
-- Google Drive and Telegram integration information pages.
-- Light/dark theme.
+- Supabase email/password authentication and Spring Security JWT validation.
+- Personal notes and tasks with PostgreSQL RLS.
+- Semester batch communities, invitation codes and member directory.
+- Batch-scoped CR/ACR roles and protected announcement publishing.
+- Course-wise batch materials, private file storage and Save to My Notes.
+- Storage path validation corrected in Flyway V5.
 
-## Still needed for a live multi-user service
+## Current implementation wave
 
-1. Real registration, email verification, authentication and account recovery.
-2. Backend authorization for student, CR, ACR, department admin and platform admin.
-3. Persistent PostgreSQL repositories and database migrations applied to a hosted project.
-4. Frontend API integration with the Java Spring Boot backend.
-5. Private cloud file storage, file scanning/validation, quotas and download permissions.
-6. Google OAuth and Drive API integration.
-7. Telegram account linking and notification delivery.
-8. Reliable scheduled reminders and delivery logs.
-9. Backend-hosted deployment, HTTPS, domain configuration and monitoring.
-10. Multi-user testing using separate real test accounts.
+1. Persist per-user notifications from published batch announcements.
+2. Connect the live feed and academic calendar to persisted batch announcements.
+3. Remove public-client privileges from Flyway migration metadata.
+4. Validate the API, RLS behavior and deployment through CI and live Supabase checks.
 
-## Recommended implementation sequence
+## Remaining product work
 
-1. Confirm the semester-community and CR/ACR workflow in the local preview.
-2. Build Java authentication and user/role management.
-3. Add university, department, semester community, course offering and enrollment persistence.
-4. Add CR/ACR appointment authorization.
-5. Add materials metadata, private file storage and one-click personal saved-material references.
-6. Add announcements, calendar events, feed and notification persistence.
-7. Connect Google Drive and Telegram using server-side credentials.
-8. Deploy the frontend and backend, then test with multiple students.
+1. University, department, academic term, course offering and student enrollment catalogue.
+2. Course-specific CR/ACR assignments and course-level permissions.
+3. Announcement edit/cancel workflow and a dedicated personal calendar.
+4. Study groups with memberships, discussions, comments and file sharing.
+5. Personal cloud file storage, quotas, signed URLs and file safety scanning.
+6. Administrative audit log for role appointments, announcements and moderation.
+7. Personal notification preferences, delivery logs and scheduled reminders.
+8. Google Drive OAuth and server-side token storage.
+9. Telegram account linking and notification delivery.
+10. Multi-account end-to-end tests, accessibility and responsive-device testing.
 
-## Before real deployment
+## Security and release rules
 
-Use fictional test accounts and academic data first. Get the university's permission before processing official student data. Configure secrets only in backend environment variables or a secrets manager. The local preview must not be used for real passwords or sensitive records.
+- Never promote a student to PLATFORM_ADMIN or DEPARTMENT_ADMIN automatically.
+- Keep service-role keys, database credentials, Telegram tokens and OAuth secrets out of browser code and Git.
+- Use a university-approved process to establish the first administrator.
+- Use fictional test accounts until authorization and student-data handling have been approved.
+- Apply schema changes only through forward Flyway migrations; never edit an installed migration.

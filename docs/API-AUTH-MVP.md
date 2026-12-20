@@ -56,3 +56,12 @@ Create/update body:
 - Each data transaction sets Supabase JWT claims locally and switches to the `authenticated` PostgreSQL role.
 - PostgreSQL RLS restricts profiles, notes and tasks to `auth.uid()`.
 - Students cannot update their own profile role through the granted database permissions.
+
+
+## Notifications
+
+- GET /api/notifications — list the signed-in user's recent batch announcements.
+- PATCH /api/notifications/{uuid}/read — mark one notification as read.
+- PATCH /api/notifications/read-all — mark all of the signed-in user's notifications as read.
+
+A database trigger creates one notification for every other active batch member when a published announcement is inserted. Each user can select and update only their own read state.

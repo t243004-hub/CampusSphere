@@ -1,31 +1,38 @@
 # CampusSphere implementation status
 
+Updated: December 21, 2026
+
 | Area | Status | Details |
 |---|---|---|
-| Responsive website | Implemented | GitHub Pages frontend preview |
-| Student dashboard | Demo data | Sample courses and activity |
-| Personal notes | Live backend foundation | Supabase-authenticated CRUD API and PostgreSQL RLS; requires project configuration and backend deployment |
-| Personal tasks | Live backend foundation | Supabase-authenticated CRUD API and PostgreSQL RLS; requires project configuration and backend deployment |
-| Student registration/sign-in | Implemented in frontend | Supabase email/password UI; requires Supabase URL, anon key and backend URL |
-| Backend JWT security | Implemented in source | Spring Security validates Supabase issuer, JWKS signature, expiry and audience |
-| Student profile bootstrap | Implemented in source | First authenticated API call creates a profile; role defaults to STUDENT |
-| PostgreSQL migration | Implemented in source | Flyway migration creates profile, personal note/task tables and RLS policies |
-| Batch community | Demo only | Sample EEE 5th Semester community |
-| CR/ACR previews | Demo only | Role selector remains demo-only until verified course assignments are implemented |
-| CR announcements | Partially protected API | Demo in-memory API now rejects non-CR/ACR/admin profile roles; course-specific assignment and persistence remain future work |
-| Course-wise shared materials | Demo only | Browser-local preview data |
-| One-click Save to My Notes | Demo only | Local preview references; shared database persistence to be added later |
-| File uploads | Local preview only | IndexedDB in browser; cloud storage not connected |
-| Google Drive | Placeholder | OAuth not configured |
-| Telegram | Placeholder | Bot integration not configured |
-| Multi-device synchronization | Notes/tasks backend foundation | Works only after Supabase and backend are configured and deployed |
-| Production authentication | Code implemented, not configured | Supabase project and deployment required |
-| Production deployment | Frontend only | GitHub Pages is live; Java API is not yet deployed |
+| Responsive website | Deployed | GitHub Pages preview |
+| Supabase email/password authentication | Implemented | Confirmation redirect targets the deployed frontend |
+| JWT validation and student-profile bootstrap | Deployed | Spring Boot validates Supabase JWTs and loads the signed-in profile |
+| Personal notes and tasks | Live | Authenticated CRUD backed by PostgreSQL and RLS |
+| Batch communities | Live | Join/create, membership directory, invitation codes and batch-scoped roles |
+| CR/ACR appointments | Live API | Requires platform administrator or matching department administrator |
+| Batch announcements | Live | Published by CR/ACR or authorized administrators and persisted in PostgreSQL |
+| Course-wise materials | Live | Batch courses, metadata, private Supabase Storage and per-member access policies |
+| Save to My Notes | Live | Adds a private reference to the original shared material |
+| Batch feed and calendar | This release | Frontend reads live batch announcement and event records |
+| Member notifications | This release | Database-generated personal notifications with per-user read state |
+| Flyway metadata privileges | This release | Public client roles lose direct privileges; RLS advisory remains for owner-policy review |
+| Study groups | Demo | Persistent memberships, discussions and comments remain to be implemented |
+| Personal cloud files | Demo | Personal file storage and quotas remain to be implemented |
+| Google Drive | Not configured | Requires OAuth client and authorized Drive access |
+| Telegram | Not configured | Requires bot token and secure account linking |
+| University/department/course catalogue | Not implemented | Live structure is currently based on semester batch and batch course list |
+| Administration | Partially live | CR/ACR appointments are live; full university, course and enrollment management remain |
+| Deployment | Live | GitHub Pages frontend and Render backend; schema changes use Flyway |
 
-## Verification notes
+## Verified production security
 
-- GitHub Pages deployment workflow completed successfully for the static frontend.
-- The authentication/backend source was added in a separate feature branch for review.
-- No Supabase project credentials or backend hosting credentials have been supplied, so live sign-in and PostgreSQL persistence have not been activated.
-- Java 26/Maven compilation and live Supabase RLS testing still need to be run in a configured environment.
-- Do not use real student data until setup, build, authentication, authorization and RLS tests pass.
+- Flyway V5 is deployed and the private Storage helper has been exercised in a rollback-only database transaction.
+- A normal active student can read an object path for a valid course, cannot upload, and cannot access a malformed path.
+- V6 creates notifications with RLS and a database trigger; only the notification recipient can view or mark their rows read.
+- V6 revokes all direct privileges on public.flyway_schema_history from anon and authenticated. The table's RLS-disabled advisory remains until a reviewed owner-only RLS policy is designed.
+
+## External setup and governance
+
+- A trusted PLATFORM_ADMIN or matching DEPARTMENT_ADMIN must be established through the university-approved administrator onboarding process before CR/ACR appointments can be made. The application must not promote a student account automatically.
+- Supabase Auth leaked-password protection is currently disabled and should be enabled in project Auth security settings.
+- Google OAuth and Telegram bot credentials are not present. No client-side secrets will be added.

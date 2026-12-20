@@ -111,7 +111,24 @@ function renderNotes(){
  return html;
 }
 function renderTasks(){return `${heading('My Tasks','Assignments, lab reports and study goals in one place.',`<button class="btn btn-primary" data-action="add-task">＋ Add Task</button>`)}<div class="panel"><div class="panel-head"><h3 class="panel-title">Task list</h3><span class="tag">${data.tasks.filter(t=>!t.done).length} open tasks</span></div>${data.tasks.map(t=>`<div class="task-row"><input type="checkbox" class="task-check" data-task="${t.id}" ${t.done?'checked':''}><div class="row-main"><strong style="${t.done?'text-decoration:line-through;color:#8992a7':''}">${esc(t.title)}</strong><span>${esc(t.course)} · Deadline ${esc(t.due)}</span></div><span class="tag ${t.priority==='High'?'red':t.priority==='Medium'?'orange':'green'}">${esc(t.priority)}</span><button class="action-link" data-action="delete-task" data-id="${t.id}">Delete</button></div>`).join('')}</div>`}
-function renderCalendar(){const events=[...data.announcements.filter(a=>a.status!=='Cancelled'),...data.events];return `${heading('Calendar & Timetable','Your personal schedule and official course events.')}<div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">December 2026</h3><span class="tag">Month view</span></div>${miniCalendar()}<div class="notice-box" style="margin-top:15px">Demo calendar preview. In the live version, course announcements will automatically create or update calendar events for enrolled students.</div></div><div class="panel"><div class="panel-head"><h3 class="panel-title">Upcoming academic events</h3><span class="tag">${events.length} events</span></div>${events.map(e=>`<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>${esc(e.title)}</strong><span>${esc(e.course)} · ${esc(e.date)} · ${esc(e.start||'')}</span></div><span class="tag ${e.type==='Class Test'?'red':'blue'}">${esc(e.type)}</span></div>`).join('')}</div></div>`}
+function renderCalendar(){
+ if(window.CampusSphereAuth?.isLive()&&data.batchDataLoaded){
+  const events=(data.batchAnnouncements||[]).filter(a=>a.eventDate).sort((a,b)=>String(a.eventDate+' '+(a.startTime||'00:00')).localeCompare(String(b.eventDate+' '+(b.startTime||'00:00'))));
+  const today=new Date().toISOString().slice(0,10);
+  const upcoming=events.filter(e=>String(e.eventDate)>=today);
+  const rows=events.map(function(e){
+   const when=new Date(e.eventDate+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+   const time=e.startTime?(e.startTime+(e.endTime?' – '+e.endTime:'')):'Time not specified';
+   const extra=(e.syllabus?'<span>'+esc(e.syllabus)+'</span>':'')+(e.details?'<span>'+esc(e.details)+'</span>':'');
+   return '<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(when)+' · '+esc(time)+' · '+esc(e.announcementType)+'</span>'+extra+'</div><span class="tag '+(String(e.eventDate)>=today?'blue':'muted')+'">'+(String(e.eventDate)>=today?'Upcoming':'Past')+'</span></div>';
+  }).join('');
+  const upcomingRows=upcoming.map(function(e){return '<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(e.eventDate)+' · '+esc(e.startTime||'Time not specified')+'</span></div><span class="tag blue">'+esc(e.announcementType)+'</span></div>'}).join('');
+  return heading('Academic Calendar',data.activeBatch?'Events and deadlines published to '+data.activeBatch.name+'.':'Join a batch community to receive academic events.')+'<div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">Upcoming events</h3><span class="tag">'+upcoming.length+'</span></div>'+(upcomingRows||'<div class="empty-state">No upcoming batch events have been posted.</div>')+'</div><div class="panel"><div class="panel-head"><h3 class="panel-title">All published events</h3><span class="tag">'+events.length+'</span></div>'+(rows||'<div class="empty-state">Announcements with event dates will appear here.</div>')+'</div></div>';
+ }
+ const events=[...data.announcements.filter(a=>a.status!=='Cancelled'),...data.events];
+ return heading('Calendar & Timetable','Your personal schedule and official course events.')+'<div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">December 2026</h3><span class="tag">Month view</span></div>'+miniCalendar()+'<div class="notice-box" style="margin-top:15px">Demo calendar preview.</div></div><div class="panel"><div class="panel-head"><h3 class="panel-title">Upcoming academic events</h3><span class="tag">'+events.length+' events</span></div>'+events.map(e=>'<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(e.course)+' · '+esc(e.date)+' · '+esc(e.start||'')+'</span></div><span class="tag">'+esc(e.type)+'</span></div>').join('')+'</div></div>';
+}
+
 function renderFiles(){return `${heading('My Files','Your private academic documents and Drive links.',`<button class="btn btn-primary" data-action="demo-upload">↑ Add file</button>`)}<div class="notice-box" style="margin-bottom:14px">Demo mode: file records can be added for preview, but actual cloud upload will be enabled after storage is connected.</div><div class="panel"><div class="panel-head"><h3 class="panel-title">Personal documents</h3><span class="tag">Private workspace</span></div>${data.files.map(f=>`<div class="material-row"><div class="bullet-icon">▤</div><div class="row-main"><strong>${esc(f.name)}</strong><span>${esc(f.size)} · Added ${esc(f.date)}</span></div><button class="action-link" data-action="delete-file" data-id="${f.id}">Remove</button></div>`).join('')||'<div class="empty-state">No personal files added in this preview.</div>'}</div>`}
 function renderCourses(){return `${heading('My Courses','Your course communities and academic workspaces.')}<div class="grid two-col">${data.courses.map(c=>`<div class="panel"><div class="panel-head"><span class="course-code">${c.code.split('-')[1]}</span><span class="tag green">Joined</span></div><h3 class="panel-title">${esc(c.code)} — ${esc(c.name)}</h3><p class="muted small">Instructor: ${esc(c.teacher)}</p><div class="panel-head" style="margin:14px 0 0"><span class="small muted">${c.members} members · CR: ${esc(c.cr)}</span><button class="btn btn-light" data-action="open-course" data-id="${c.id}">Open course →</button></div></div>`).join('')}</div>`}
 function renderGroups(){return `${heading('Study Groups','Small private spaces for collaborative learning.',`<button class="btn btn-primary" data-action="create-group">＋ Create Group</button>`)}<div class="grid three-col">${data.groups.map(g=>`<div class="panel"><div class="bullet-icon" style="width:44px;height:44px;margin-bottom:12px">♧</div><h3 class="panel-title">${esc(g.name)}</h3><p class="muted small">${g.members} members · ${esc(g.kind)}</p><div class="panel-head" style="margin:12px 0 0"><span class="tag">${esc(g.role)}</span><button class="action-link" data-action="group-open" data-id="${g.id}">Open group</button></div></div>`).join('')}</div>`}
@@ -126,28 +143,38 @@ function renderBatchDashboardShortcut(){
  return `<div class="panel batch-shortcut" style="margin-bottom:15px"><div class="panel-head"><div><span class="eyebrow">OFFICIAL SEMESTER SPACE</span><h3 class="panel-title">${esc(data.batchCommunity.name)} Batch Community</h3><span class="small muted">${data.batchCommunity.members} students · CR ${esc(data.batchCommunity.cr)} · ${data.batchCommunity.acrs.length} ACRs</span></div><button class="btn btn-primary" data-page="batch-community">Open community →</button></div><div class="batch-course-chips">${data.courses.slice(0,4).map(c=>`<span class="tag">${esc(c.code)}</span>`).join('')}</div></div>`;
 }
 async function refreshLiveBatchData(preferredBatchId){
- const batches=await window.CampusSphereAuth.listBatches();
- data.batchCommunities=Array.isArray(batches)?batches:[];
- const wanted=preferredBatchId||data.activeBatchId;
- data.activeBatch=data.batchCommunities.find(b=>String(b.id)===String(wanted))||data.batchCommunities[0]||null;
- data.activeBatchId=data.activeBatch?data.activeBatch.id:null;
- if(data.activeBatch){
-  const results=await Promise.all([
-   window.CampusSphereAuth.listBatchMembers(data.activeBatch.id),
-   window.CampusSphereAuth.listBatchAnnouncements(data.activeBatch.id)
+  const batches=await window.CampusSphereAuth.listBatches();
+  data.batchCommunities=Array.isArray(batches)?batches:[];
+  const wanted=preferredBatchId||data.activeBatchId;
+  data.activeBatch=data.batchCommunities.find(b=>String(b.id)===String(wanted))||data.batchCommunities[0]||null;
+  data.activeBatchId=data.activeBatch?data.activeBatch.id:null;
+  const [members,announcements,notifications]=await Promise.all([
+   data.activeBatch?window.CampusSphereAuth.listBatchMembers(data.activeBatch.id):Promise.resolve([]),
+   data.activeBatch?window.CampusSphereAuth.listBatchAnnouncements(data.activeBatch.id):Promise.resolve([]),
+   window.CampusSphereAuth.listNotifications()
   ]);
-  data.batchMembers=results[0]||[];
-  data.batchAnnouncements=results[1]||[];
- }else{
-  data.batchMembers=[];
-  data.batchAnnouncements=[];
- }
- if(window.CampusSphereMaterials) await window.CampusSphereMaterials.refresh(data.activeBatch);
- data.batchDataLoaded=true;
- persist();
- updateRoleUI();
- return data.activeBatch;
+  data.batchMembers=Array.isArray(members)?members:[];
+  data.batchAnnouncements=Array.isArray(announcements)?announcements:[];
+  data.notifications=(Array.isArray(notifications)?notifications:[]).map(n=>({
+   id:n.id,title:n.title,text:n.body||'',date:n.createdAt?n.createdAt.slice(0,10):'Recently',
+   createdAt:n.createdAt,read:!!n.readAt,batchId:n.batchId,batchName:n.batchName||''
+  }));
+  data.announcements=data.batchAnnouncements.map(a=>({
+   id:a.id,title:a.title,course:data.activeBatch?.name||'Batch Community',
+   type:a.announcementType,topic:a.topic,date:a.eventDate||((a.createdAt||'').slice(0,10)),
+   start:a.startTime||'',end:a.endTime||'',status:a.status,details:a.details,created:a.createdAt
+  }));
+  data.events=data.batchAnnouncements.filter(a=>a.eventDate).map(a=>({
+   id:a.id,title:a.title,course:data.activeBatch?.name||'Batch Community',type:a.announcementType,
+   date:a.eventDate,start:a.startTime||'',end:a.endTime||'',details:a.details,syllabus:a.syllabus
+  }));
+  if(window.CampusSphereMaterials) await window.CampusSphereMaterials.refresh(data.activeBatch);
+  data.batchDataLoaded=true;
+  persist();
+  updateRoleUI();
+  return data.activeBatch;
 }
+
 function renderLiveBatchCommunity(){
  const batches=data.batchCommunities||[];
  const b=data.activeBatch;
@@ -248,7 +275,19 @@ function showBatchStaffModal(){
  if(window.CampusSphereAuth?.isLive())return showLiveBatchStaffModal();
  return showDemoBatchStaffModal();
 }
-function renderFeed(){return `${heading('University Feed','Important updates from your courses and department.')}<div class="panel"><div class="tabs"><button class="tab active">All updates</button><button class="tab">My courses</button><button class="tab">Exams & CTs</button><button class="tab">Assignments</button><button class="tab">Department</button></div>${announcementRows(30)}</div>`}
+function renderFeed(){
+ if(window.CampusSphereAuth?.isLive()&&data.batchDataLoaded){
+  const items=[...(data.batchAnnouncements||[])].sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+  const rows=items.map(function(a){
+   const date=a.eventDate||((a.createdAt||'').slice(0,10))||'Recently';
+   const details=a.details?'<span>'+esc(a.details)+'</span>':'';
+   return '<div class="announcement-row"><div class="bullet-icon">⚑</div><div class="row-main"><strong>'+esc(a.title)+'</strong><span>'+esc(a.announcementType)+' · '+esc(a.topic||'General update')+' · '+esc(date)+'</span>'+details+'</div><span class="tag">'+esc(a.status)+'</span></div>';
+  }).join('');
+  return heading('Batch Community Feed',data.activeBatch?'Official updates from '+data.activeBatch.name+'.':'Join a batch community to see its official updates.')+'<div class="panel"><div class="tabs"><span class="tag green">Live batch updates</span></div>'+(rows||'<div class="empty-state">No announcements have been published to this batch yet.</div>')+'</div>';
+ }
+ return heading('University Feed','Important updates from your courses and department.')+'<div class="panel"><div class="tabs"><button class="tab active">All updates</button><button class="tab">My courses</button><button class="tab">Exams & CTs</button><button class="tab">Assignments</button><button class="tab">Department</button></div>'+announcementRows(30)+'</div>';
+}
+
 function renderLibrary(filter=''){
  if(window.CampusSphereAuth?.isLive()){
   return heading('Materials Library','Live shared files are organized within each batch community.')
@@ -282,10 +321,37 @@ function renderCR(){
  }
  return renderDemoCRAnnouncement();
  function renderDemoCRAnnouncement(){return `${heading('Create Announcement','Choose a course and event type. CampusSphere formats the notice and updates the course workspace.',`<span class="role-badge">${data.role==='acr'?'✓ ACR workspace':'♛ CR workspace'} · Demo</span>`)}<div class="cr-layout"><div class="panel"><div class="panel-head"><h3 class="panel-title">My Courses</h3><span class="tag">3 assigned</span></div>${data.courses.filter(c=>canManageCourse(c.code)).map((c,i)=>`<div class="cr-course ${c.code==='ETE-3522'?'selected':''}" data-course-pick="${c.code}"><strong style="font-size:11px">${esc(c.code)}</strong><div class="small muted">${esc(c.name)}</div><div class="small muted" style="margin-top:5px">${c.members} students · CR</div></div>`).join('')}<div class="notice-box" style="margin-top:12px">Only courses assigned to your CR/ACR role appear here. This prototype uses sample permissions.</div></div><div class="panel"><div class="panel-head"><h3 class="panel-title">✦ Create Announcement</h3><span class="tag green">Auto-format ON</span></div><form id="announcementForm"><div class="step-block"><div class="step-label"><span class="step-num">1</span>Select course</div><div class="field"><select id="announceCourse">${data.courses.filter(c=>canManageCourse(c.code)).map(c=>`<option value="${c.code}" ${c.code==='ETE-3522'?'selected':''}>${c.code} — ${esc(c.name)}</option>`).join('')}</select></div></div><div class="step-block"><div class="step-label"><span class="step-num">2</span>Announcement type</div><div class="choice-row" id="typeChoices">${typeOptions().map((t,i)=>`<button type="button" class="choice ${i===1?'selected':''}" data-type="${t}">${t}</button>`).join('')}</div><input type="hidden" id="announceType" value="Class Test"></div><div class="step-block"><div class="step-label"><span class="step-num">3</span>Event information</div><div class="form-grid" id="dynamicFields">${dynamicFields('Class Test')}</div></div><div class="step-block"><div class="step-label"><span class="step-num">4</span>Announcement preview</div><div class="preview-card" id="announcePreview"><span class="tag red">ETE-3522 · CLASS TEST</span><h3>CT 1 – Linear Block Codes</h3><div class="preview-detail">▦ December 15, 2026</div><div class="preview-detail">◷ 10:00 – 11:00</div><div class="preview-detail">▤ Syllabus: Chapters 6.4.3–6.4.9</div><p class="small muted">The preview updates as you fill in the form.</p></div></div><div class="form-actions"><button type="button" class="btn btn-outline" data-action="reset-announcement">Reset</button><button type="button" class="btn btn-light" data-action="preview-announcement">↗ Preview</button><button type="submit" class="btn btn-primary">➤ Publish Announcement</button></div></form></div><div class="cr-side-right"><div class="panel"><h3 class="panel-title">Automatic actions</h3><div class="task-row"><span class="tag green">✓</span><div class="row-main"><strong>Generate formatted title</strong><span>Based on course and type</span></div></div><div class="task-row"><span class="tag green">✓</span><div class="row-main"><strong>Add to course calendar</strong><span>When the event has a date</span></div></div><div class="task-row"><span class="tag green">✓</span><div class="row-main"><strong>Update University Feed</strong><span>For enrolled students</span></div></div><div class="task-row"><span class="tag green">✓</span><div class="row-main"><strong>Create notifications</strong><span>In-app notification records</span></div></div><div class="task-row"><span class="tag orange">Later</span><div class="row-main"><strong>Telegram delivery</strong><span>After bot connection</span></div></div></div><div class="panel"><h3 class="panel-title">Announcement tips</h3><p class="muted small" style="line-height:1.7">Select the right event type. Required fields will appear automatically. Review the generated announcement before publishing. Editing or cancelling an event should update its existing calendar entry.</p></div></div></div>`}
-}function renderAdmin(){return `${heading('Administration','Platform overview and management tools.',`<button class="btn btn-primary" data-action="manage-batch-staff">Manage CR / ACR</button>`)}<div class="grid stats-grid">${stat('128','Demo students','♧')}${stat('4','Departments','▤','blue')}${stat(data.courses.length,'Courses','▱','green')}${stat('3.8 GB','Illustrative storage','☁','orange')}</div><div class="grid two-col"><div class="panel"><h3 class="panel-title">Management areas</h3>${['Universities & Departments','Courses & Enrollments','CR Assignments','Student Verification','Materials Moderation','Storage & Audit Logs'].map(x=>`<div class="course-row"><div class="bullet-icon">⚙</div><div class="row-main"><strong>${x}</strong><span>Management section preview</span></div><span class="tag">Planned</span></div>`).join('')}</div><div class="panel"><h3 class="panel-title">Important</h3><div class="notice-box">Administrator controls in this prototype are visual previews. Real administrative access requires secure login, backend authorization, and an audit trail.</div></div></div>`}
-function renderNotifications(){return `${heading('Notifications','Important updates from your courses and department.',`<button class="btn btn-light" data-action="read-all">Mark all as read</button>`)}<div class="panel">${data.notifications.map(n=>`<div class="announcement-row"><div class="bullet-icon">♢</div><div class="row-main"><strong>${esc(n.title)}</strong><span>${esc(n.text)} · ${esc(n.date)}</span></div><span class="tag ${n.read?'':'blue'}">${n.read?'Read':'New'}</span></div>`).join('')||'<div class="empty-state">You are all caught up.</div>'}</div>`}
+}function renderAdmin(){
+ if(window.CampusSphereAuth?.isLive()){
+  const batches=data.batchCommunities||[];const b=data.activeBatch;
+  return heading('Administration','Administrative actions are scoped to the batches your account is authorized to manage.',b?'<button class="btn btn-primary" data-action="manage-batch-staff">Manage CR / ACR</button>':'')+
+   '<div class="grid stats-grid">'+stat(batches.length,'Accessible batches','♧')+stat(b?.memberCount||0,'Active batch members','♧','blue')+stat((data.batchMembers||[]).filter(m=>m.membershipRole==='CR').length,'CR appointed','♛','green')+stat((data.batchMembers||[]).filter(m=>m.membershipRole==='ACR').length,'ACRs appointed','✓','orange')+'</div>'+
+   '<div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">Accessible communities</h3><span class="tag">'+batches.length+'</span></div>'+(batches.map(x=>'<div class="course-row"><div class="bullet-icon">♧</div><div class="row-main"><strong>'+esc(x.name)+'</strong><span>'+esc(x.department)+' · '+esc(x.semester)+' · '+x.memberCount+' active members</span></div><span class="tag">'+esc(x.membershipRole)+'</span></div>').join('')||'<div class="empty-state">No communities are available to this administrator account.</div>')+'</div>'+
+   '<div class="panel"><h3 class="panel-title">Current batch management</h3>'+(b?'<p class="muted small">'+esc(b.name)+' · '+esc(b.department)+' · '+esc(b.semester)+'</p><p class="muted small">CR and ACR appointments are stored per batch. The backend checks the administrator role and department match.</p><button class="btn btn-primary" data-action="manage-batch-staff">Manage appointments</button>':'<div class="empty-state">Join or select a batch community to manage its appointments.</div>')+'</div></div>';
+ }
+ return heading('Administration','Platform overview and management tools.')+'<div class="grid stats-grid">'+stat('128','Demo students','♧')+stat('4','Departments','▤','blue')+stat(data.courses.length,'Courses','▱','green')+stat('3.8 GB','Illustrative storage','☁','orange')+'</div><div class="grid two-col"><div class="panel"><h3 class="panel-title">Management areas</h3>'+['Universities & Departments','Courses & Enrollments','CR Assignments','Student Verification','Materials Moderation','Storage & Audit Logs'].map(x=>'<div class="course-row"><div class="bullet-icon">⚙</div><div class="row-main"><strong>'+x+'</strong><span>Management section preview</span></div><span class="tag">Planned</span></div>').join('')+'</div><div class="panel"><h3 class="panel-title">Important</h3><div class="notice-box">Administrative features require a verified administrator account and server-side authorization.</div></div></div>';
+}
+
+function renderNotifications(){
+ const readAllButton='<button class="btn btn-light" data-action="read-all">Mark all as read</button>';
+ if(window.CampusSphereAuth?.isLive()){
+  const rows=data.notifications.map(function(n){
+   return '<div class="announcement-row"><div class="bullet-icon">♢</div><div class="row-main"><strong>'+esc(n.title)+'</strong><span>'+esc(n.text)+' · '+esc(n.batchName||'Batch Community')+' · '+esc(n.date)+'</span></div>'+(n.read?'<span class="tag">Read</span>':'<button class="btn btn-light" data-action="read-notification" data-id="'+esc(n.id)+'">Mark read</button>')+'</div>';
+  }).join('');
+  return heading('Notifications','Personal alerts from the batch communities you belong to.',readAllButton)+'<div class="panel">'+(rows||'<div class="empty-state">You are all caught up. New batch announcements will appear here.</div>')+'</div>';
+ }
+ const rows=data.notifications.map(n=>'<div class="announcement-row"><div class="bullet-icon">♢</div><div class="row-main"><strong>'+esc(n.title)+'</strong><span>'+esc(n.text)+' · '+esc(n.date)+'</span></div><span class="tag '+(n.read?'':'blue')+'">'+(n.read?'Read':'New')+'</span></div>').join('');
+ return heading('Notifications','Important updates from your courses and department.',readAllButton)+'<div class="panel">'+(rows||'<div class="empty-state">You are all caught up.</div>')+'</div>';
+}
+
 function renderIntegrations(){return `${heading('Integrations','Connect external services to extend your CampusSphere workspace.')}<div class="grid two-col"><div class="panel"><div class="integration-card"><div class="integration-logo" style="color:#4285f4">▲</div><div class="row-main"><strong>Google Drive</strong><span>Link files, attach documents and access permitted Drive resources.</span></div><span class="tag orange">Not connected</span></div><p class="muted small" style="line-height:1.7">Google OAuth must be configured in the backend. The connection must use minimal permissions and keep tokens server-side.</p><button class="btn btn-primary" data-action="integration-info" data-name="Google Drive">Configure Google Drive</button></div><div class="panel"><div class="integration-card"><div class="integration-logo" style="color:#229ed9">➤</div><div class="row-main"><strong>Telegram Bot</strong><span>Receive course announcements and academic reminders.</span></div><span class="tag orange">Not connected</span></div><p class="muted small" style="line-height:1.7">A Telegram bot token and secure account-linking flow are required. The token must never be placed in browser code.</p><button class="btn btn-primary" data-action="integration-info" data-name="Telegram">Configure Telegram</button></div></div>`}
-function renderSettings(){return `${heading('Settings','Manage your CampusSphere preferences.')}<div class="panel"><div class="settings-row"><div><strong>Appearance</strong><div class="small muted">Switch between light and dark mode.</div></div><button class="btn btn-light" id="settingsTheme">Toggle theme</button></div><div class="settings-row"><div><strong>Demo data</strong><div class="small muted">Reset notes, tasks and announcements to the original sample state.</div></div><button class="btn btn-outline" data-action="reset-demo">Reset demo</button></div><div class="settings-row"><div><strong>Data mode</strong><div class="small muted">This preview saves records in this browser and uploaded sample files in IndexedDB.</div></div><span class="tag orange">Local demo</span></div><div class="settings-row"><div><strong>Semester community</strong><div class="small muted">${esc(data.batchCommunity.name)} · CR ${esc(data.batchCommunity.cr)} · ${data.batchCommunity.acrs.length} ACRs</div></div><button class="btn btn-light" data-page="batch-community">Open</button></div><div class="settings-row"><div><strong>Privacy</strong><div class="small muted">Do not enter real passwords or private student information in this preview.</div></div><span class="tag green">Demo safe-use</span></div></div>`}
+function renderSettings(){
+ if(window.CampusSphereAuth?.isLive()){
+  return heading('Settings','Manage your CampusSphere preferences.')+'<div class="panel"><div class="settings-row"><div><strong>Appearance</strong><div class="small muted">Switch between light and dark mode.</div></div><button class="btn btn-light" id="settingsTheme">Toggle theme</button></div><div class="settings-row"><div><strong>Data mode</strong><div class="small muted">Notes, tasks, batch membership, notifications and saved material references are stored in your account.</div></div><span class="tag green">Live account</span></div><div class="settings-row"><div><strong>Batch community</strong><div class="small muted">'+esc(data.activeBatch?.name||'No batch joined')+' · '+esc(data.activeBatch?.membershipRole||'STUDENT')+'</div></div><button class="btn btn-light" data-page="batch-community">Open</button></div><div class="settings-row"><div><strong>Privacy</strong><div class="small muted">Shared files use private batch storage. Personal notes and notifications are restricted to your account.</div></div><span class="tag green">Protected workspace</span></div></div>';
+ }
+ return heading('Settings','Manage your CampusSphere preferences.')+'<div class="panel"><div class="settings-row"><div><strong>Appearance</strong><div class="small muted">Switch between light and dark mode.</div></div><button class="btn btn-light" id="settingsTheme">Toggle theme</button></div><div class="settings-row"><div><strong>Demo data</strong><div class="small muted">Reset notes, tasks and announcements to the original sample state.</div></div><button class="btn btn-outline" data-action="reset-demo">Reset demo</button></div><div class="settings-row"><div><strong>Data mode</strong><div class="small muted">This preview saves records in this browser and uploaded sample files in IndexedDB.</div></div><span class="tag orange">Local demo</span></div><div class="settings-row"><div><strong>Privacy</strong><div class="small muted">Do not enter real passwords or private student information in this preview.</div></div><span class="tag green">Demo safe-use</span></div></div>';
+}
+
 function renderPage(page){const map={dashboard:renderDashboard,profile:renderProfile,notes:renderNotes,tasks:renderTasks,calendar:renderCalendar,files:renderFiles,courses:renderCourses,groups:renderGroups,'batch-community':renderBatchCommunity,feed:renderFeed,library:()=>renderLibrary(),questions:renderQuestions,cr:renderCR,'cr-announcement':renderCRAnnouncement,admin:renderAdmin,notifications:renderNotifications,integrations:renderIntegrations,settings:renderSettings};const fn=map[page];if(fn)document.getElementById(`page-${page}`).innerHTML=fn();updateRoleUI()}
 function updateRoleUI(){
  const batchRole=activeBatchRole();
@@ -352,7 +418,17 @@ document.addEventListener('click',async e=>{
  if(act==='open-course'){const c=data.courses.find(x=>x.id===action.dataset.id);modal(`<div class="modal-head"><h2>${esc(c.code)}</h2><button class="close-btn" onclick="closeModal()">×</button></div><h3>${esc(c.name)}</h3><p class="muted small">${esc(c.teacher)} · ${c.members} members · CR: ${esc(c.cr)}</p><h4>Recent course updates</h4>${data.announcements.filter(a=>a.course===c.code).map(a=>`<div class="course-row"><div class="row-main"><strong>${esc(a.title)}</strong><span>${esc(a.date)} · ${esc(a.status)}</span></div></div>`).join('')||'<p class="muted small">No announcements yet.</p>'}<div class="form-actions"><button class="btn btn-primary" onclick="closeModal()">Close</button></div>`)}
  if(act==='view-members')modal(`<div class="modal-head"><h2>Course members</h2><button class="close-btn" onclick="closeModal()">×</button></div><p class="muted small">Sample member list for ETE-3522.</p>${['Zihad · CR','Nusrat Jahan','Tanim Ahmed','Mim Akter','Rafi Ahmed'].map(n=>`<div class="course-row"><div class="avatar">${initials(n)}</div><div class="row-main"><strong>${esc(n)}</strong><span>ETE-3522 member</span></div></div>`).join('')}`)
  if(act==='integration-info')modal(`<div class="modal-head"><h2>${esc(action.dataset.name)} integration</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="notice-box">This integration is not connected in the offline prototype. For live use, configure credentials and OAuth/bot settings securely on the Java backend. Do not paste secrets into this demo.</div><div class="form-actions"><button class="btn btn-primary" onclick="closeModal()">Understood</button></div>`)
- if(act==='read-all'){data.notifications.forEach(n=>n.read=true);persist();renderPage('notifications');toast('All notifications marked as read.')}
+ if(act==='read-all'){
+   if(window.CampusSphereAuth?.isLive()){
+    try{await window.CampusSphereAuth.markAllNotificationsRead();await refreshLiveBatchData(data.activeBatchId)}
+    catch(err){return toast(err.message)}
+   }else data.notifications.forEach(n=>n.read=true);
+   persist();renderPage('notifications');toast('All notifications marked as read.');
+  }
+  if(act==='read-notification'&&window.CampusSphereAuth?.isLive()){
+   try{await window.CampusSphereAuth.markNotificationRead(id);await refreshLiveBatchData(data.activeBatchId);renderPage('notifications')}
+   catch(err){return toast(err.message)}
+  }
  if(act==='reset-demo'){if(confirm('Reset all local demo data to the original sample?')){localStorage.removeItem(KEY);data=structuredClone(seed);persist();nav('dashboard');toast('Demo data reset.') }}
 });
 document.addEventListener('change',async e=>{
