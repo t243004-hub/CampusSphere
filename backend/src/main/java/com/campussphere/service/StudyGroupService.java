@@ -73,10 +73,9 @@ public class StudyGroupService {
                 WHERE study_group.batch_id = ?
                   AND (study_group.visibility = 'OPEN'
                        OR mine.user_id IS NOT NULL
-                       OR study_group.created_by = ?
                        OR app_private.is_batch_admin(study_group.batch_id))
                 ORDER BY study_group.created_at DESC
-                """, GROUP_MAPPER, userId, batchId, userId);
+                """, GROUP_MAPPER, userId, batchId);
     }
 
     @Transactional
