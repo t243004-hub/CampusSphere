@@ -81,3 +81,10 @@ A database trigger creates one notification for every other active batch member 
 - DELETE /api/study-groups/{groupId} — delete a group as its owner or a batch administrator.
 
 All routes require a Supabase-authenticated account. Group membership also requires active membership in the group’s batch. Private groups are only disclosed to their members or when the joining request supplies the correct invite code.
+
+
+## Batch audit trail
+
+- GET /api/batches/{batchId}/audit-log?limit=50 — list recent administrative and academic changes for a batch. The limit is capped at 100 and requires PLATFORM_ADMIN or the matching DEPARTMENT_ADMIN role.
+
+The append-only audit log is populated by database triggers for batch membership and CR/ACR role changes, announcements, batch course and material changes, study groups, group memberships, posts and comments. It stores metadata and identifiers, not announcement bodies, file contents or invite codes. Students, CRs and ACRs cannot read or modify the audit rows.
