@@ -1,15 +1,10 @@
 package com.campussphere.config;
 
 import java.util.UUID;
-
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Component;
 
-/**
- * Applies the verified Supabase user identity to the current PostgreSQL transaction.
- * Transaction-local settings prevent claims leaking across pooled connections.
- */
 @Component
 public class RlsContext {
     @PersistenceContext
@@ -32,11 +27,16 @@ public class RlsContext {
                 .setParameter("claims", claims).getSingleResult();
         entityManager.createNativeQuery("select set_config('role', 'authenticated', true)").getSingleResult();
         entityManager.createNativeQuery("select set_config('app.batch_join_code', '', true)").getSingleResult();
+        entityManager.createNativeQuery("select set_config('app.study_group_join_code', '', true)").getSingleResult();
     }
 
-    /** Set only inside the authenticated join-code transaction; reset automatically at transaction end. */
     public void setBatchJoinCode(String inviteCode) {
         entityManager.createNativeQuery("select set_config('app.batch_join_code', :code, true)")
+                .setParameter("code", inviteCode).getSingleResult();
+    }
+
+    public void setStudyGroupJoinCode(String inviteCode) {
+        entityManager.createNativeQuery("select set_config('app.study_group_join_code', :code, true)")
                 .setParameter("code", inviteCode).getSingleResult();
     }
 }
