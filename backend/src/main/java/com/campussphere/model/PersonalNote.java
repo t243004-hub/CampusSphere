@@ -22,6 +22,8 @@ public class PersonalNote {
     private String courseCode;
     @Column(name = "body", nullable = false, columnDefinition = "text")
     private String body;
+    @Column(name = "source_material_id")
+    private UUID sourceMaterialId;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
     @Column(name = "updated_at", nullable = false)
@@ -43,6 +45,7 @@ public class PersonalNote {
     public String getTitle() { return title; }
     public String getCourseCode() { return courseCode; }
     public String getBody() { return body; }
+    public UUID getSourceMaterialId() { return sourceMaterialId; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public void update(String title, String courseCode, String body) {

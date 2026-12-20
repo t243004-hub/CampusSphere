@@ -120,6 +120,52 @@
         method: "POST", body: JSON.stringify(announcement)
       });
     },
+    listBatchCourses: function (batchId) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/courses");
+    },
+    createBatchCourse: function (batchId, course) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/courses", {
+        method: "POST", body: JSON.stringify(course)
+      });
+    },
+    listBatchMaterials: function (batchId) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/materials");
+    },
+    createBatchMaterial: function (batchId, material) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/materials", {
+        method: "POST", body: JSON.stringify(material)
+      });
+    },
+    saveBatchMaterial: function (batchId, materialId) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/materials/" + encodeURIComponent(materialId) + "/save", {
+        method: "POST"
+      });
+    },
+    getBatchMaterial: function (materialId) {
+      return apiRequest("/api/materials/" + encodeURIComponent(materialId));
+    },
+    uploadBatchMaterialFile: async function (path, file, contentType) {
+      if (!client || !live) throw new Error("Sign in before uploading a shared file.");
+      var result = await client.storage.from("batch-materials").upload(path, file, {
+        contentType: contentType,
+        cacheControl: "3600",
+        upsert: false
+      });
+      if (result.error) throw result.error;
+      return result.data;
+    },
+    downloadBatchMaterialFile: async function (path) {
+      if (!client || !live) throw new Error("Sign in before downloading a shared file.");
+      var result = await client.storage.from("batch-materials").download(path);
+      if (result.error) throw result.error;
+      return result.data;
+    },
+    removeBatchMaterialFile: async function (path) {
+      if (!client || !live) throw new Error("Sign in before cleaning up a shared file.");
+      var result = await client.storage.from("batch-materials").remove([path]);
+      if (result.error) throw result.error;
+      return result.data;
+    },
     signOut: async function () {
       if (client) await client.auth.signOut();
       window.location.reload();
