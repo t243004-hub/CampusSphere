@@ -140,6 +140,11 @@
         method: "POST", body: JSON.stringify({ inviteCode: inviteCode || "" })
       });
     },
+    joinStudyGroupByInviteCode: function (batchId, inviteCode) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/study-groups/join", {
+        method: "POST", body: JSON.stringify({ inviteCode: inviteCode || "" })
+      });
+    },
     listStudyGroupMembers: function (groupId) {
       return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/members");
     },

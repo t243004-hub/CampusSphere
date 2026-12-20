@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import com.campussphere.model.BatchMemberResponse;
 import com.campussphere.model.JoinStudyGroupRequest;
+import com.campussphere.model.JoinStudyGroupByCodeRequest;
 import com.campussphere.model.StudyGroupCommentRequest;
 import com.campussphere.model.StudyGroupCommentResponse;
 import com.campussphere.model.StudyGroupPostRequest;
@@ -46,7 +47,7 @@ public class StudyGroupController {
     @PostMapping("/api/batches/{batchId}/study-groups/join")
     public StudyGroupResponse joinByInviteCode(@AuthenticationPrincipal Jwt jwt,
                                                 @PathVariable UUID batchId,
-                                                @Valid @RequestBody JoinStudyGroupRequest request) {
+                                                @Valid @RequestBody JoinStudyGroupByCodeRequest request) {
         return service.joinByInviteCode(jwt, batchId, request);
     }
 

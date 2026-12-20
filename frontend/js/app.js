@@ -144,7 +144,8 @@ function renderGroups(){
    return '<div class="panel"><div class="panel-head"><span class="tag">'+esc(typeLabel)+'</span><span class="tag '+(privateGroup?'orange':'green')+'">'+(privateGroup?'Invite only':'Open to batch')+'</span></div><h3 class="panel-title">'+esc(g.name)+'</h3><p class="muted small">'+esc(g.description||'No description provided.')+'</p><div class="panel-head" style="margin-top:12px"><span class="small muted">'+g.memberCount+' members · '+esc(g.memberRole)+'</span>'+action+'</div>'+invite+'</div>';
   }).join('');
   const createButton=data.activeBatch?'<button class="btn btn-primary" data-action="create-group">＋ Create Group</button>':'';
-  return heading('Study Groups',data.activeBatch?'Collaborative spaces in '+data.activeBatch.name+'.':'Join a batch community before creating or discovering study groups.',createButton)+
+  const headerActions=data.activeBatch?'<button class="btn btn-light" data-action="group-join-code">Join with code</button><button class="btn btn-primary" data-action="create-group">＋ Create Group</button>':'';
+  return heading('Study Groups',data.activeBatch?'Collaborative spaces in '+data.activeBatch.name+'.':'Join a batch community before creating or discovering study groups.',headerActions)+
    (data.activeBatch?'<div class="notice-box" style="margin-bottom:14px">Open groups can be joined by active batch members. Invite-only groups require a group code. Discussions are visible only to their members.</div>':'')+
    '<div class="grid three-col">'+(cards||'<div class="empty-state">No study groups have been created in this batch yet.</div>')+'</div>';
  }
@@ -444,6 +445,7 @@ document.addEventListener('click',async e=>{
     '<div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="addGroup()">Create group</button></div>');
   }
   if(act==='group-open'&&window.CampusSphereAuth?.isLive())openStudyGroup(id);
+  if(act==='group-join-code'&&window.CampusSphereAuth?.isLive())showStudyGroupCodeJoin();
   if(act==='group-join'&&window.CampusSphereAuth?.isLive())showStudyGroupJoin(id);
   if(act==='group-add-comment'&&window.CampusSphereAuth?.isLive())showGroupCommentModal(action.dataset.groupId,id);
   if(act==='group-leave'&&window.CampusSphereAuth?.isLive())leaveStudyGroup(id);
@@ -509,6 +511,22 @@ window.addGroup=async function(){
  toast('Demo study group created.');
 };
 
+function showStudyGroupCodeJoin(){
+ if(!data.activeBatch)return toast('Join a batch community first.');
+ modal('<div class="modal-head"><h2>Join with invite code</h2><button class="close-btn" onclick="closeModal()">×</button></div>'+
+  '<p class="muted small">Enter the private group code shared by another batch member.</p>'+
+  '<div class="field"><label>Invite code</label><input id="studyGroupBatchInviteCode" maxlength="16" placeholder="Group invite code"></div>'+
+  '<div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="submitStudyGroupCodeJoin()">Join group</button></div>');
+}
+window.submitStudyGroupCodeJoin=async function(){
+ const code=getVal('studyGroupBatchInviteCode');
+ if(!code)return toast('Enter the invite code.');
+ try{
+  await window.CampusSphereAuth.joinStudyGroupByInviteCode(data.activeBatch.id,code);
+  await refreshLiveBatchData(data.activeBatch.id);
+  closeModal();renderPage('groups');toast('You joined the private study group.');
+ }catch(err){toast(err.message)}
+};
 function showStudyGroupJoin(groupId){
  const group=(data.groups||[]).find(g=>String(g.id)===String(groupId));
  if(!group)return;

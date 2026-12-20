@@ -9,6 +9,7 @@ import java.util.UUID;
 import com.campussphere.config.RlsContext;
 import com.campussphere.model.BatchMemberResponse;
 import com.campussphere.model.JoinStudyGroupRequest;
+import com.campussphere.model.JoinStudyGroupByCodeRequest;
 import com.campussphere.model.StudyGroupCommentRequest;
 import com.campussphere.model.StudyGroupCommentResponse;
 import com.campussphere.model.StudyGroupPostRequest;
@@ -165,7 +166,7 @@ public class StudyGroupService {
     }
 
     @Transactional
-    public StudyGroupResponse joinByInviteCode(Jwt jwt, UUID batchId, JoinStudyGroupRequest request) {
+    public StudyGroupResponse joinByInviteCode(Jwt jwt, UUID batchId, JoinStudyGroupByCodeRequest request) {
         UUID userId = authenticatedUser(jwt);
         rlsContext.apply(userId);
         requireBatchMember(batchId);
