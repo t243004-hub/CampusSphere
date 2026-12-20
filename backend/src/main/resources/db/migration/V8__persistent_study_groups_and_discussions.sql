@@ -105,6 +105,7 @@ AS $$
           AND (
               (study_group.visibility = 'OPEN' AND app_private.is_batch_member(study_group.batch_id))
               OR app_private.is_study_group_member(study_group.id)
+              OR (study_group.created_by = (SELECT auth.uid()) AND app_private.is_batch_member(study_group.batch_id))
               OR app_private.is_batch_admin(study_group.batch_id)
           )
     ) THEN (
@@ -136,6 +137,7 @@ FOR SELECT TO authenticated
 USING (
     (visibility = 'OPEN' AND app_private.is_batch_member(batch_id))
     OR app_private.is_study_group_member(id)
+    OR (created_by = (SELECT auth.uid()) AND app_private.is_batch_member(batch_id))
     OR app_private.is_batch_admin(batch_id)
     OR (
         visibility = 'INVITE_ONLY'
