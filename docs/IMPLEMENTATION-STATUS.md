@@ -14,7 +14,7 @@ Updated: December 21, 2026
 | Course-wise materials | Live | Batch courses, metadata, private Supabase Storage and per-member access policies |
 | Save to My Notes | Live | Adds a private reference to the original shared material |
 | Batch feed and calendar | This release | Frontend reads live batch announcement and event records |
-| Member notifications | This release | Database-generated personal notifications with per-user read state |
+| Member notifications | Live | Database-generated personal notifications with per-user read state; recipient-only read updates |
 | Flyway metadata privileges | This release | Public client roles lose direct privileges; RLS advisory remains for owner-policy review |
 | Study groups | Demo | Persistent memberships, discussions and comments remain to be implemented |
 | Personal cloud files | Demo | Personal file storage and quotas remain to be implemented |
@@ -28,8 +28,9 @@ Updated: December 21, 2026
 
 - Flyway V5 is deployed and the private Storage helper has been exercised in a rollback-only database transaction.
 - A normal active student can read an object path for a valid course, cannot upload, and cannot access a malformed path.
-- V6 creates notifications with RLS and a database trigger; only the notification recipient can view or mark their rows read.
+- V6 creates notifications with RLS and a database trigger; only the notification recipient can view or mark their rows read. A transaction-level two-account test confirmed the recipient can see and mark the row read while the author sees zero rows.
 - V6 revokes all direct privileges on public.flyway_schema_history from anon and authenticated. The table's RLS-disabled advisory remains until a reviewed owner-only RLS policy is designed.
+- V7 revokes direct EXECUTE on the notification trigger function from public client roles; the trigger remains owned by postgres.
 
 ## External setup and governance
 

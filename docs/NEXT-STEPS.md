@@ -13,7 +13,7 @@
 
 1. Persist per-user notifications from published batch announcements.
 2. Connect the live feed and academic calendar to persisted batch announcements.
-3. Remove public-client privileges from Flyway migration metadata.
+3. Remove public-client privileges from Flyway migration metadata and restrict direct execution of trigger-only SECURITY DEFINER routines.
 4. Validate the API, RLS behavior and deployment through CI and live Supabase checks.
 
 ## Remaining product work
