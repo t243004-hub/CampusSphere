@@ -148,12 +148,14 @@ async function refreshLiveBatchData(preferredBatchId){
   const wanted=preferredBatchId||data.activeBatchId;
   data.activeBatch=data.batchCommunities.find(b=>String(b.id)===String(wanted))||data.batchCommunities[0]||null;
   data.activeBatchId=data.activeBatch?data.activeBatch.id:null;
-  const [members,announcements,notifications]=await Promise.all([
+  const [members,announcements,notifications,studyGroups]=await Promise.all([
    data.activeBatch?window.CampusSphereAuth.listBatchMembers(data.activeBatch.id):Promise.resolve([]),
    data.activeBatch?window.CampusSphereAuth.listBatchAnnouncements(data.activeBatch.id):Promise.resolve([]),
-   window.CampusSphereAuth.listNotifications()
+   window.CampusSphereAuth.listNotifications(),
+   data.activeBatch?window.CampusSphereAuth.listStudyGroups(data.activeBatch.id):Promise.resolve([])
   ]);
   data.batchMembers=Array.isArray(members)?members:[];
+  data.groups=(Array.isArray(studyGroups)?studyGroups:[]).map(g=>({...g,members:g.memberCount,kind:g.groupType,role:g.memberRole}));
   data.batchAnnouncements=Array.isArray(announcements)?announcements:[];
   data.notifications=(Array.isArray(notifications)?notifications:[]).map(n=>({
    id:n.id,title:n.title,text:n.body||'',date:n.createdAt?n.createdAt.slice(0,10):'Recently',

@@ -294,8 +294,7 @@ public class StudyGroupService {
                                   OR app_private.is_batch_admin(study_group.batch_id)
                             THEN study_group.invite_code ELSE NULL END AS invite_code,
                        COALESCE(mine.membership_role, 'NOT_JOINED') AS member_role,
-                       (SELECT count(*)::int FROM public.study_group_memberships members
-                        WHERE members.group_id = study_group.id AND members.status = 'ACTIVE') AS member_count,
+                       app_private.study_group_member_count(study_group.id) AS member_count,
                        creator.full_name AS created_by_name, study_group.created_at
                 FROM public.study_groups study_group
                 LEFT JOIN public.study_group_memberships mine
