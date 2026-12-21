@@ -65,6 +65,10 @@ data.personalFileUsage ||= null;
 data.personalFilesLoaded = false;
 data.personalFilesLoading = false;
 data.personalFilesError = null;
+data.personalCalendarEvents ||= [];
+data.personalCalendarLoaded = false;
+data.personalCalendarLoading = false;
+data.personalCalendarError = null;
 function persist(){
  const snapshot={...data};
  delete snapshot.personalFiles;
@@ -72,6 +76,10 @@ function persist(){
  delete snapshot.personalFilesLoaded;
  delete snapshot.personalFilesLoading;
  delete snapshot.personalFilesError;
+ delete snapshot.personalCalendarEvents;
+ delete snapshot.personalCalendarLoaded;
+ delete snapshot.personalCalendarLoading;
+ delete snapshot.personalCalendarError;
  localStorage.setItem(KEY,JSON.stringify(snapshot));
 }
 // Local preview files are kept in IndexedDB (not LocalStorage) so PDFs and slides can be downloaded again.
@@ -744,6 +752,7 @@ function renderPage(page){
  updateRoleUI();
  if(page==='academic-catalogue'&&window.CampusSphereAuth?.isLive()&&!data.academicCatalog.loaded)loadAcademicCatalogue();
  if(page==='files'&&window.CampusSphereAuth?.isLive()&&!data.personalFilesLoaded&&!data.personalFilesLoading)loadPersonalFiles();
+ if(page==='calendar'&&window.CampusSphereAuth?.isLive()&&!data.personalCalendarLoaded&&!data.personalCalendarLoading)loadPersonalCalendarEvents();
 }
 function updateRoleUI(){
  const batchRole=activeBatchRole();
