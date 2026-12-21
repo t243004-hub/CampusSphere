@@ -130,6 +130,77 @@
     listBatchAuditLog: function (batchId, limit) {
       return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/audit-log?limit=" + encodeURIComponent(limit || 50));
     },
+    updateProfile: function (profile) {
+      return apiRequest("/api/auth/me", { method: "PATCH", body: JSON.stringify(profile) });
+    },
+    listAcademicUniversities: function () {
+      return apiRequest("/api/academic/universities");
+    },
+    createAcademicUniversity: function (item) {
+      return apiRequest("/api/academic/universities", { method: "POST", body: JSON.stringify(item) });
+    },
+    listAcademicDepartments: function (universityId) {
+      var query = universityId ? "?universityId=" + encodeURIComponent(universityId) : "";
+      return apiRequest("/api/academic/departments" + query);
+    },
+    createAcademicDepartment: function (item) {
+      return apiRequest("/api/academic/departments", { method: "POST", body: JSON.stringify(item) });
+    },
+    listDepartmentAdministrators: function (departmentId) {
+      return apiRequest("/api/academic/departments/" + encodeURIComponent(departmentId) + "/administrators");
+    },
+    assignDepartmentAdministrator: function (departmentId, userId) {
+      return apiRequest("/api/academic/departments/" + encodeURIComponent(departmentId) + "/administrators", {
+        method: "POST", body: JSON.stringify({ userId: userId })
+      });
+    },
+    revokeDepartmentAdministrator: function (departmentId, userId) {
+      return apiRequest("/api/academic/departments/" + encodeURIComponent(departmentId) + "/administrators/" + encodeURIComponent(userId), {
+        method: "DELETE"
+      });
+    },
+    listAcademicPrograms: function (departmentId) {
+      return apiRequest("/api/academic/programs?departmentId=" + encodeURIComponent(departmentId));
+    },
+    createAcademicProgram: function (item) {
+      return apiRequest("/api/academic/programs", { method: "POST", body: JSON.stringify(item) });
+    },
+    listAcademicTerms: function (departmentId) {
+      return apiRequest("/api/academic/terms?departmentId=" + encodeURIComponent(departmentId));
+    },
+    createAcademicTerm: function (item) {
+      return apiRequest("/api/academic/terms", { method: "POST", body: JSON.stringify(item) });
+    },
+    createOfficialBatchCommunity: function (termId, item) {
+      return apiRequest("/api/academic/terms/" + encodeURIComponent(termId) + "/community", {
+        method: "POST", body: JSON.stringify(item)
+      });
+    },
+    listAcademicCourses: function (departmentId) {
+      return apiRequest("/api/academic/courses?departmentId=" + encodeURIComponent(departmentId));
+    },
+    createAcademicCourse: function (item) {
+      return apiRequest("/api/academic/courses", { method: "POST", body: JSON.stringify(item) });
+    },
+    listAcademicOfferings: function (termId) {
+      return apiRequest("/api/academic/offerings?termId=" + encodeURIComponent(termId));
+    },
+    createAcademicOffering: function (item) {
+      return apiRequest("/api/academic/offerings", { method: "POST", body: JSON.stringify(item) });
+    },
+    enrollAcademicCourse: function (offeringId, batchId) {
+      return apiRequest("/api/academic/offerings/" + encodeURIComponent(offeringId) + "/enroll", {
+        method: "POST", body: JSON.stringify({ batchId: batchId })
+      });
+    },
+    dropAcademicCourse: function (offeringId) {
+      return apiRequest("/api/academic/offerings/" + encodeURIComponent(offeringId) + "/enroll", {
+        method: "DELETE"
+      });
+    },
+    listMyAcademicEnrollments: function () {
+      return apiRequest("/api/academic/enrollments/me");
+    },
     listStudyGroups: function (batchId) {
       return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/study-groups");
     },
