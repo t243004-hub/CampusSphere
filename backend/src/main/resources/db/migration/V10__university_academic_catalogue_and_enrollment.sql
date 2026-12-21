@@ -1,0 +1,380 @@
+-- CampusSphere university catalogue, scoped administrators, and course enrollment.
+-- All exposed public tables have RLS and explicit grants.
+
+CREATE TABLE public.academic_universities (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    name varchar(180) NOT NULL,
+    slug varchar(90) NOT NULL UNIQUE,
+    country_code char(2) NOT NULL DEFAULT 'BD',
+    is_active boolean NOT NULL DEFAULT true,
+    created_by uuid NOT NULL REFERENCES public.student_profiles(id) ON DELETE RESTRICT,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT ck_academic_university_slug CHECK (slug ~ '^[a-z0-9]+([a-z0-9-]*[a-z0-9])?$')
+);
+
+CREATE TABLE public.academic_departments (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    university_id uuid NOT NULL REFERENCES public.academic_universities(id) ON DELETE RESTRICT,
+    code varchar(30) NOT NULL,
+    name varchar(180) NOT NULL,
+    description text NOT NULL DEFAULT '',
+    is_active boolean NOT NULL DEFAULT true,
+    created_by uuid NOT NULL REFERENCES public.student_profiles(id) ON DELETE RESTRICT,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_academic_departments_university_code UNIQUE (university_id, code),
+    CONSTRAINT uq_academic_departments_id_university UNIQUE (id, university_id)
+);
+
+CREATE TABLE public.academic_department_admins (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    department_id uuid NOT NULL REFERENCES public.academic_departments(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL REFERENCES public.student_profiles(id) ON DELETE CASCADE,
+    assigned_by uuid NOT NULL REFERENCES public.student_profiles(id) ON DELETE RESTRICT,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_academic_department_admin UNIQUE (department_id, user_id)
+);
+
+CREATE TABLE public.academic_programs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    department_id uuid NOT NULL REFERENCES public.academic_departments(id) ON DELETE RESTRICT,
+    code varchar(40) NOT NULL,
+    name varchar(180) NOT NULL,
+    degree_level varchar(40) NOT NULL DEFAULT 'UNDERGRADUATE'
+        CHECK (degree_level IN ('UNDERGRADUATE', 'POSTGRADUATE', 'DIPLOMA', 'DOCTORAL', 'OTHER')),
+    duration_semesters smallint CHECK (duration_semesters BETWEEN 1 AND 24),
+    is_active boolean NOT NULL DEFAULT true,
+    created_by uuid NOT NULL REFERENCES public.student_profiles(id) ON DELETE RESTRICT,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_academic_programs_department_code UNIQUE (department_id, code),
+    CONSTRAINT uq_academic_programs_id_department UNIQUE (id, department_id)
+);
+
+CREATE TABLE public.academic_terms (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    department_id uuid NOT NULL REFERENCES public.academic_departments(id) ON DELETE RESTRICT,
+    program_id uuid,
+    academic_year varchar(20) NOT NULL,
+    term_name varchar(80) NOT NULL,
+    semester_number smallint CHECK (semester_number BETWEEN 1 AND 16),
+    starts_on date,
+    ends_on date,
+    status varchar(20) NOT NULL DEFAULT 'PLANNED'
+        CHECK (status IN ('PLANNED', 'ACTIVE', 'COMPLETED', 'CANCELLED')),
+    is_active boolean NOT NULL DEFAULT true,
+    created_by uuid NOT NULL REFERENCES public.student_profiles(id) ON DELETE RESTRICT,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT fk_academic_terms_program_department
+        FOREIGN KEY (program_id, department_id)
+        REFERENCES public.academic_programs(id, department_id) ON DELETE RESTRICT,
+    CONSTRAINT ck_academic_term_dates CHECK (starts_on IS NULL OR ends_on IS NULL OR ends_on >= starts_on),
+    CONSTRAINT uq_academic_terms_department_year_name UNIQUE (department_id, academic_year, term_name),
+    CONSTRAINT uq_academic_terms_id_department UNIQUE (id, department_id)
+);
+
+CREATE TABLE public.academic_courses (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    department_id uuid NOT NULL REFERENCES public.academic_departments(id) ON DELETE RESTRICT,
+    code varchar(40) NOT NULL,
+    title varchar(180) NOT NULL,
+    credits numeric(4,1) NOT NULL DEFAULT 0 CHECK (credits BETWEEN 0 AND 30),
+    description text NOT NULL DEFAULT '',
+    is_active boolean NOT NULL DEFAULT true,
+    created_by uuid NOT NULL REFERENCES public.student_profiles(id) ON DELETE RESTRICT,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_academic_courses_department_code UNIQUE (department_id, code),
+    CONSTRAINT uq_academic_courses_id_department UNIQUE (id, department_id)
+);
+
+CREATE TABLE public.academic_course_offerings (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    department_id uuid NOT NULL,
+    academic_term_id uuid NOT NULL,
+    course_id uuid NOT NULL,
+    section_code varchar(30) NOT NULL DEFAULT 'A',
+    instructor_name varchar(160) NOT NULL DEFAULT '',
+    capacity integer CHECK (capacity IS NULL OR capacity BETWEEN 1 AND 1000),
+    is_active boolean NOT NULL DEFAULT true,
+    created_by uuid NOT NULL REFERENCES public.student_profiles(id) ON DELETE RESTRICT,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT fk_course_offerings_term_department
+        FOREIGN KEY (academic_term_id, department_id)
+        REFERENCES public.academic_terms(id, department_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_course_offerings_course_department
+        FOREIGN KEY (course_id, department_id)
+        REFERENCES public.academic_courses(id, department_id) ON DELETE RESTRICT,
+    CONSTRAINT uq_academic_course_offering UNIQUE (academic_term_id, course_id, section_code),
+    CONSTRAINT uq_academic_course_offerings_id_term UNIQUE (id, academic_term_id)
+);
+
+ALTER TABLE public.batch_communities
+    ADD COLUMN academic_department_id uuid,
+    ADD COLUMN academic_program_id uuid,
+    ADD COLUMN academic_term_id uuid,
+    ADD COLUMN is_official boolean NOT NULL DEFAULT false,
+    ADD CONSTRAINT fk_batch_communities_academic_term_department
+        FOREIGN KEY (academic_term_id, academic_department_id)
+        REFERENCES public.academic_terms(id, department_id) ON DELETE RESTRICT,
+    ADD CONSTRAINT fk_batch_communities_academic_program_department
+        FOREIGN KEY (academic_program_id, academic_department_id)
+        REFERENCES public.academic_programs(id, department_id) ON DELETE RESTRICT,
+    ADD CONSTRAINT ck_official_batch_academic_links CHECK (
+        (is_official = false AND academic_department_id IS NULL
+            AND academic_program_id IS NULL AND academic_term_id IS NULL)
+        OR
+        (is_official = true AND academic_department_id IS NOT NULL
+            AND academic_term_id IS NOT NULL)
+    );
+
+CREATE UNIQUE INDEX uq_one_official_batch_per_term
+    ON public.batch_communities(academic_term_id)
+    WHERE is_official = true AND academic_term_id IS NOT NULL;
+
+ALTER TABLE public.batch_courses
+    ADD COLUMN catalogue_course_id uuid
+        REFERENCES public.academic_courses(id) ON DELETE RESTRICT;
+
+CREATE UNIQUE INDEX uq_batch_course_catalogue_course
+    ON public.batch_courses(batch_id, catalogue_course_id)
+    WHERE catalogue_course_id IS NOT NULL;
+
+CREATE TABLE public.academic_course_enrollments (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    course_offering_id uuid NOT NULL REFERENCES public.academic_course_offerings(id) ON DELETE RESTRICT,
+    batch_id uuid NOT NULL REFERENCES public.batch_communities(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL REFERENCES public.student_profiles(id) ON DELETE CASCADE,
+    status varchar(20) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'DROPPED')),
+    enrolled_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_academic_course_enrollment UNIQUE (course_offering_id, user_id)
+);
+
+CREATE INDEX idx_academic_departments_university_active
+    ON public.academic_departments(university_id, is_active, code);
+CREATE INDEX idx_academic_programs_department_active
+    ON public.academic_programs(department_id, is_active, code);
+CREATE INDEX idx_academic_terms_department_status
+    ON public.academic_terms(department_id, status, starts_on);
+CREATE INDEX idx_academic_courses_department_active
+    ON public.academic_courses(department_id, is_active, code);
+CREATE INDEX idx_academic_course_offerings_term_active
+    ON public.academic_course_offerings(academic_term_id, is_active);
+CREATE INDEX idx_academic_department_admins_user_active
+    ON public.academic_department_admins(user_id, is_active);
+CREATE INDEX idx_academic_course_enrollments_user
+    ON public.academic_course_enrollments(user_id, status, enrolled_at DESC);
+CREATE INDEX idx_academic_course_enrollments_batch
+    ON public.academic_course_enrollments(batch_id, course_offering_id);
+
+CREATE OR REPLACE FUNCTION app_private.is_academic_platform_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.student_profiles sp
+        WHERE sp.id = (SELECT auth.uid()) AND sp.role = 'PLATFORM_ADMIN'
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION app_private.is_academic_department_admin(p_department_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.academic_department_admins ada
+        JOIN public.student_profiles sp ON sp.id = ada.user_id
+        WHERE ada.department_id = p_department_id
+          AND ada.user_id = (SELECT auth.uid())
+          AND ada.is_active = true
+          AND sp.role = 'DEPARTMENT_ADMIN'
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION app_private.can_manage_academic_department(p_department_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT app_private.is_academic_platform_admin()
+        OR app_private.is_academic_department_admin(p_department_id);
+$$;
+
+CREATE OR REPLACE FUNCTION app_private.is_batch_admin(p_batch_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.student_profiles sp
+        JOIN public.batch_communities bc ON bc.id = p_batch_id
+        WHERE sp.id = (SELECT auth.uid())
+          AND (
+              sp.role = 'PLATFORM_ADMIN'
+              OR (sp.role = 'DEPARTMENT_ADMIN' AND sp.department = bc.department)
+              OR (bc.academic_department_id IS NOT NULL
+                  AND app_private.is_academic_department_admin(bc.academic_department_id))
+          )
+    );
+$$;
+
+REVOKE ALL ON FUNCTION app_private.is_academic_platform_admin() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION app_private.is_academic_department_admin(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION app_private.can_manage_academic_department(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION app_private.is_batch_admin(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION app_private.is_academic_platform_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION app_private.is_academic_department_admin(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION app_private.can_manage_academic_department(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION app_private.is_batch_admin(uuid) TO authenticated;
+
+ALTER TABLE public.academic_universities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.academic_departments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.academic_department_admins ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.academic_programs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.academic_terms ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.academic_courses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.academic_course_offerings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.academic_course_enrollments ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY academic_universities_select_active
+ON public.academic_universities FOR SELECT TO authenticated
+USING (is_active = true OR app_private.is_academic_platform_admin());
+CREATE POLICY academic_universities_insert_platform
+ON public.academic_universities FOR INSERT TO authenticated
+WITH CHECK (app_private.is_academic_platform_admin() AND created_by = (SELECT auth.uid()));
+CREATE POLICY academic_universities_update_platform
+ON public.academic_universities FOR UPDATE TO authenticated
+USING (app_private.is_academic_platform_admin())
+WITH CHECK (app_private.is_academic_platform_admin());
+CREATE POLICY academic_universities_delete_platform
+ON public.academic_universities FOR DELETE TO authenticated
+USING (app_private.is_academic_platform_admin());
+
+CREATE POLICY academic_departments_select_active
+ON public.academic_departments FOR SELECT TO authenticated
+USING (is_active = true OR app_private.can_manage_academic_department(id));
+CREATE POLICY academic_departments_insert_platform
+ON public.academic_departments FOR INSERT TO authenticated
+WITH CHECK (app_private.is_academic_platform_admin() AND created_by = (SELECT auth.uid()));
+CREATE POLICY academic_departments_update_platform
+ON public.academic_departments FOR UPDATE TO authenticated
+USING (app_private.is_academic_platform_admin())
+WITH CHECK (app_private.is_academic_platform_admin());
+CREATE POLICY academic_departments_delete_platform
+ON public.academic_departments FOR DELETE TO authenticated
+USING (app_private.is_academic_platform_admin());
+
+CREATE POLICY academic_department_admins_select_own_or_platform
+ON public.academic_department_admins FOR SELECT TO authenticated
+USING (user_id = (SELECT auth.uid()) OR app_private.is_academic_platform_admin());
+CREATE POLICY academic_department_admins_insert_platform
+ON public.academic_department_admins FOR INSERT TO authenticated
+WITH CHECK (app_private.is_academic_platform_admin() AND assigned_by = (SELECT auth.uid()));
+CREATE POLICY academic_department_admins_delete_platform
+ON public.academic_department_admins FOR DELETE TO authenticated
+USING (app_private.is_academic_platform_admin());
+
+CREATE POLICY academic_programs_select_active
+ON public.academic_programs FOR SELECT TO authenticated
+USING (is_active = true OR app_private.can_manage_academic_department(department_id));
+CREATE POLICY academic_programs_manage_department
+ON public.academic_programs FOR ALL TO authenticated
+USING (app_private.can_manage_academic_department(department_id))
+WITH CHECK (app_private.can_manage_academic_department(department_id));
+
+CREATE POLICY academic_terms_select_active
+ON public.academic_terms FOR SELECT TO authenticated
+USING (is_active = true OR app_private.can_manage_academic_department(department_id));
+CREATE POLICY academic_terms_manage_department
+ON public.academic_terms FOR ALL TO authenticated
+USING (app_private.can_manage_academic_department(department_id))
+WITH CHECK (app_private.can_manage_academic_department(department_id));
+
+CREATE POLICY academic_courses_select_active
+ON public.academic_courses FOR SELECT TO authenticated
+USING (is_active = true OR app_private.can_manage_academic_department(department_id));
+CREATE POLICY academic_courses_manage_department
+ON public.academic_courses FOR ALL TO authenticated
+USING (app_private.can_manage_academic_department(department_id))
+WITH CHECK (app_private.can_manage_academic_department(department_id));
+
+CREATE POLICY academic_course_offerings_select_active
+ON public.academic_course_offerings FOR SELECT TO authenticated
+USING (is_active = true OR app_private.can_manage_academic_department(department_id));
+CREATE POLICY academic_course_offerings_manage_department
+ON public.academic_course_offerings FOR ALL TO authenticated
+USING (app_private.can_manage_academic_department(department_id))
+WITH CHECK (app_private.can_manage_academic_department(department_id));
+
+CREATE POLICY academic_course_enrollments_select_own_or_admin
+ON public.academic_course_enrollments FOR SELECT TO authenticated
+USING (
+    user_id = (SELECT auth.uid())
+    OR EXISTS (
+        SELECT 1 FROM public.academic_course_offerings offering
+        WHERE offering.id = course_offering_id
+          AND app_private.can_manage_academic_department(offering.department_id)
+    )
+);
+CREATE POLICY academic_course_enrollments_insert_self_in_official_batch
+ON public.academic_course_enrollments FOR INSERT TO authenticated
+WITH CHECK (
+    user_id = (SELECT auth.uid())
+    AND status = 'ACTIVE'
+    AND app_private.is_batch_member(batch_id)
+    AND EXISTS (
+        SELECT 1
+        FROM public.batch_communities bc
+        JOIN public.academic_course_offerings offering
+          ON offering.id = course_offering_id
+         AND offering.academic_term_id = bc.academic_term_id
+         AND offering.department_id = bc.academic_department_id
+         AND offering.is_active = true
+        WHERE bc.id = batch_id
+          AND bc.is_official = true
+    )
+);
+CREATE POLICY academic_course_enrollments_delete_own_or_admin
+ON public.academic_course_enrollments FOR DELETE TO authenticated
+USING (
+    user_id = (SELECT auth.uid())
+    OR EXISTS (
+        SELECT 1 FROM public.academic_course_offerings offering
+        WHERE offering.id = course_offering_id
+          AND app_private.can_manage_academic_department(offering.department_id)
+    )
+);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.academic_universities TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.academic_departments TO authenticated;
+GRANT SELECT, INSERT, DELETE ON public.academic_department_admins TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.academic_programs TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.academic_terms TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.academic_courses TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.academic_course_offerings TO authenticated;
+GRANT SELECT, INSERT, DELETE ON public.academic_course_enrollments TO authenticated;
+
+-- A student may edit only their display name. Academic identifiers and roles remain admin-controlled.
+DROP POLICY IF EXISTS student_profiles_update_self_name ON public.student_profiles;
+CREATE POLICY student_profiles_update_self_name
+ON public.student_profiles FOR UPDATE TO authenticated
+USING (id = (SELECT auth.uid()))
+WITH CHECK (id = (SELECT auth.uid()));
+GRANT UPDATE (full_name) ON public.student_profiles TO authenticated;
+
