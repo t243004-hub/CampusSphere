@@ -21,10 +21,8 @@ The frontend is hosted on GitHub Pages. Authenticated features use the Spring Bo
 - Batch announcements, feed, academic event calendar and notifications.
 - Open and invite-only study groups with member-only posts and replies.
 - Administrator-only batch audit trail.
-
-## Academic catalogue release
-
-The university/department/program/academic-term/course catalogue, official batch links, scoped department administrator management and capacity-checked course enrollment are live (Flyway V10–V12).
+- University academic catalogue, department-scoped administration and capacity-checked course enrollment (Flyway V10–V12).
+- Private personal file storage with authenticated upload, listing, signed downloads and deletion (25 MiB per file).
 
 See:
 - [Implementation status](docs/IMPLEMENTATION-STATUS.md)
@@ -41,16 +39,13 @@ See:
 - A university-approved process must establish the first platform administrator. The project does not fabricate official records or promote students automatically.
 - Supabase service-role keys, database passwords, Telegram bot tokens and OAuth secrets must never be stored in frontend code or Git.
 
-## Features still requiring configuration or additional development
+## Remaining configuration and development
 
-- Personal cloud-file storage and file quotas.
-- Google Drive OAuth and Telegram account linking.
+- Aggregate personal-storage quota accounting and administration.
 - Study-group attachments and moderation.
-- Full end-to-end, accessibility and mobile-device release testing.
+- Announcement editing/cancellation and personal calendar management.
+- Google Drive OAuth and Telegram account linking, pending credentials and account-linking approval.
+- Full multi-account end-to-end, accessibility and mobile-device release testing.
+- University-approved onboarding of the first PLATFORM_ADMIN and verified institutional catalogue data.
 
 The demo preview can show sample data. Authenticated live screens must use records returned by the backend and clearly distinguish any feature that is not yet enabled.
-
-
-## Private personal file storage
-
-Private per-user file storage is live: owner-only object access, a 25 MB per-file limit, authenticated upload/list/delete, and short-lived signed downloads.
