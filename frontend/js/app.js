@@ -870,6 +870,14 @@ if(act==='save-profile'){
   if(act==='group-add-comment'&&window.CampusSphereAuth?.isLive())showGroupCommentModal(action.dataset.groupId,id);
   if(act==='group-leave'&&window.CampusSphereAuth?.isLive())leaveStudyGroup(id);
   if(act==='group-delete'&&window.CampusSphereAuth?.isLive())deleteStudyGroup(id);
+  if(act==='group-report'&&window.CampusSphereAuth?.isLive())showGroupReportModal(action.dataset.groupId,id,action.dataset.commentId||null);
+  if(act==='group-moderation'&&window.CampusSphereAuth?.isLive())openStudyGroupModeration(id);
+  if(act==='group-report-dismiss'&&window.CampusSphereAuth?.isLive())reviewStudyGroupReport(action.dataset.groupId,id,false);
+  if(act==='group-report-remove'&&window.CampusSphereAuth?.isLive())reviewStudyGroupReport(action.dataset.groupId,id,true);
+  if(act==='group-attachment-download'&&window.CampusSphereAuth?.isLive())downloadStudyGroupAttachment(action.dataset.path,action.dataset.name);
+  if(act==='group-attachment-delete'&&window.CampusSphereAuth?.isLive())deleteStudyGroupAttachment(action.dataset.groupId,id,action.dataset.path);
+  if(act==='group-post-remove'&&window.CampusSphereAuth?.isLive())removeStudyGroupPost(action.dataset.groupId,id);
+  if(act==='group-comment-remove'&&window.CampusSphereAuth?.isLive())removeStudyGroupComment(action.dataset.groupId,action.dataset.postId,id);
  if(act==='open-course'){const c=data.courses.find(x=>x.id===action.dataset.id);modal(`<div class="modal-head"><h2>${esc(c.code)}</h2><button class="close-btn" onclick="closeModal()">×</button></div><h3>${esc(c.name)}</h3><p class="muted small">${esc(c.teacher)} · ${c.members} members · CR: ${esc(c.cr)}</p><h4>Recent course updates</h4>${data.announcements.filter(a=>a.course===c.code).map(a=>`<div class="course-row"><div class="row-main"><strong>${esc(a.title)}</strong><span>${esc(a.date)} · ${esc(a.status)}</span></div></div>`).join('')||'<p class="muted small">No announcements yet.</p>'}<div class="form-actions"><button class="btn btn-primary" onclick="closeModal()">Close</button></div>`)}
  if(act==='view-members')modal(`<div class="modal-head"><h2>Course members</h2><button class="close-btn" onclick="closeModal()">×</button></div><p class="muted small">Sample member list for ETE-3522.</p>${['Zihad · CR','Nusrat Jahan','Tanim Ahmed','Mim Akter','Rafi Ahmed'].map(n=>`<div class="course-row"><div class="avatar">${initials(n)}</div><div class="row-main"><strong>${esc(n)}</strong><span>ETE-3522 member</span></div></div>`).join('')}`)
  if(act==='integration-info')modal(`<div class="modal-head"><h2>${esc(action.dataset.name)} integration</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="notice-box">This integration is not connected in the offline prototype. For live use, configure credentials and OAuth/bot settings securely on the Java backend. Do not paste secrets into this demo.</div><div class="form-actions"><button class="btn btn-primary" onclick="closeModal()">Understood</button></div>`)
@@ -972,6 +980,41 @@ async function joinStudyGroup(groupId,inviteCode){
  }catch(err){toast(err.message)}
 }
 
+function studyGroupAttachmentMime(file){
+ const allowed=[
+  'application/pdf','application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'image/png','image/jpeg','text/plain','application/zip','application/x-zip-compressed'
+ ];
+ if(allowed.includes(String(file.type||'').toLowerCase()))return String(file.type).toLowerCase();
+ const ext=(file.name.split('.').pop()||'').toLowerCase();
+ const byExt={
+  pdf:'application/pdf',doc:'application/msword',
+  docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ppt:'application/vnd.ms-powerpoint',
+  pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xls:'application/vnd.ms-excel',
+  xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',txt:'text/plain',zip:'application/zip'
+ };
+ return byExt[ext]||'';
+}
+function studyGroupSafeFileName(fileName){
+ return String(fileName||'file').normalize('NFKD')
+  .replace(/[^A-Za-z0-9 _.,'!&$@=;:+?()\-]/g,'_')
+  .replace(/\s+/g,'_').replace(/\.\.+/g,'.').replace(/^\.+/,'').slice(-150)||'file';
+}
+function studyGroupIsModerator(group){
+ return group.memberRole==='OWNER'||['CR','ACR'].includes(activeBatchRole())||data.role==='admin';
+}
+async function removeStudyGroupAttachmentObject(groupId,attachment){
+ await window.CampusSphereAuth.removeStudyGroupAttachmentObject(attachment.storagePath);
+ await window.CampusSphereAuth.deleteStudyGroupAttachment(groupId,attachment.id);
+}
 async function openStudyGroup(groupId){
  try{
   const group=(data.groups||[]).find(g=>String(g.id)===String(groupId));
@@ -980,36 +1023,179 @@ async function openStudyGroup(groupId){
    window.CampusSphereAuth.listStudyGroupPosts(groupId),
    window.CampusSphereAuth.listStudyGroupMembers(groupId)
   ]);
-  const comments=await Promise.all(posts.map(post=>window.CampusSphereAuth.listStudyGroupComments(groupId,post.id)));
+  const [comments,attachments]=await Promise.all([
+   Promise.all(posts.map(post=>window.CampusSphereAuth.listStudyGroupComments(groupId,post.id))),
+   Promise.all(posts.map(post=>window.CampusSphereAuth.listStudyGroupAttachments(groupId,post.id)))
+  ]);
+  const currentUser=window.CampusSphereAuth.userId();
+  const moderator=studyGroupIsModerator(group);
   const postHtml=posts.map((post,index)=>{
-   const replies=(comments[index]||[]).map(comment=>
-    '<div class="group-comment"><strong>'+esc(comment.authorName||'Member')+'</strong><p>'+esc(comment.body)+'</p><span class="small muted">'+esc((comment.createdAt||'').slice(0,16).replace('T',' '))+'</span></div>'
-   ).join('');
-   return '<div class="group-post"><div class="panel-head"><strong>'+esc(post.authorName||'Member')+'</strong><span class="small muted">'+esc((post.createdAt||'').slice(0,16).replace('T',' '))+'</span></div>'+
-    '<p>'+esc(post.content)+'</p><div class="group-comments">'+(replies||'<span class="small muted">No replies yet.</span>')+'</div>'+
-    '<button class="action-link" data-action="group-add-comment" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Reply</button></div>';
+   const replies=(comments[index]||[]).map(comment=>{
+    const own=String(comment.authorId)===String(currentUser);
+    return '<div class="group-comment"><div class="panel-head"><strong>'+esc(comment.authorName||'Member')+'</strong><span class="small muted">'+esc((comment.createdAt||'').slice(0,16).replace('T',' '))+'</span></div>'+
+     '<p>'+esc(comment.body)+'</p><div class="group-inline-actions">'+
+     '<button class="action-link" data-action="group-report" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'" data-comment-id="'+esc(comment.id)+'">Report reply</button>'+
+     ((own||moderator)?'<button class="action-link danger-link" data-action="group-comment-remove" data-id="'+esc(comment.id)+'" data-post-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Remove</button>':'')+
+     '</div></div>';
+   }).join('');
+   const files=(attachments[index]||[]).map(file=>{
+    const canDelete=moderator||String(file.uploaderId)===String(currentUser);
+    return '<div class="group-attachment"><span class="attachment-icon">↧</span><div class="row-main"><strong>'+esc(file.fileName)+'</strong><span>'+esc((file.sizeBytes/1024/1024).toFixed(2))+' MB · '+esc(file.mimeType)+'</span></div>'+
+     '<button class="action-link" data-action="group-attachment-download" data-id="'+esc(file.id)+'" data-group-id="'+esc(groupId)+'" data-path="'+esc(file.storagePath)+'" data-name="'+esc(file.fileName)+'">Download</button>'+
+     (canDelete?'<button class="action-link danger-link" data-action="group-attachment-delete" data-id="'+esc(file.id)+'" data-group-id="'+esc(groupId)+'" data-path="'+esc(file.storagePath)+'">Remove</button>':'')+
+     '</div>';
+   }).join('');
+   const postOwn=String(post.authorId)===String(currentUser);
+   return '<article class="group-post"><div class="panel-head"><strong>'+esc(post.authorName||'Member')+'</strong><span class="small muted">'+esc((post.createdAt||'').slice(0,16).replace('T',' '))+'</span></div>'+
+    '<p>'+esc(post.content)+'</p>'+
+    (files?'<div class="group-attachments"><div class="small muted">Attachments</div>'+files+'</div>':'')+
+    '<div class="group-comments">'+(replies||'<span class="small muted">No replies yet.</span>')+'</div>'+
+    '<div class="group-inline-actions"><button class="action-link" data-action="group-add-comment" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Reply</button>'+
+    '<button class="action-link" data-action="group-report" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Report post</button>'+
+    ((postOwn||moderator)?'<button class="action-link danger-link" data-action="group-post-remove" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Remove post</button>':'')+
+    '</div></article>';
   }).join('');
   const memberHtml=members.map(member=>
    '<div class="team-row"><div class="avatar">'+initials(member.fullName)+'</div><div class="row-main"><strong>'+esc(member.fullName)+'</strong></div><span class="tag">'+esc(member.membershipRole)+'</span></div>'
   ).join('');
   const owner=group.memberRole==='OWNER';
+  const moderationButton=moderator?'<button class="btn btn-outline" style="margin-top:12px;width:100%" data-action="group-moderation" data-id="'+esc(groupId)+'">Moderation queue</button>':'';
   modal('<div class="modal-head"><div><h2>'+esc(group.name)+'</h2><span class="small muted">'+esc(group.description||'')+'</span></div><button class="close-btn" onclick="closeModal()">×</button></div>'+
    '<div class="group-thread"><div class="group-thread-main"><div class="field"><label>Start a discussion</label><textarea id="groupPostContent" maxlength="4000" placeholder="Share a question, idea or study update..."></textarea></div>'+
+   '<div class="field"><label>Attach files (optional)</label><input id="groupPostFiles" type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.txt,.zip"><span class="hint">PDF, Office files, PNG/JPG, text or ZIP · up to 10 MB per file.</span></div>'+
    '<div class="form-actions"><button class="btn btn-primary" onclick="submitGroupPost(\''+esc(groupId)+'\')">Publish post</button></div>'+
    (postHtml||'<div class="empty-state">No posts yet. Start the first discussion.</div>')+'</div><aside class="group-thread-side"><span class="tag green">'+group.memberCount+' members</span><h3>Members</h3>'+memberHtml+
    (group.inviteCode?'<div class="notice-box" style="margin-top:12px">Invite code: <strong>'+esc(group.inviteCode)+'</strong></div>':'')+
-   (owner?'<button class="btn btn-outline" style="margin-top:12px" data-action="group-delete" data-id="'+esc(groupId)+'">Delete group</button>':'<button class="btn btn-outline" style="margin-top:12px" data-action="group-leave" data-id="'+esc(groupId)+'">Leave group</button>')+
+   moderationButton+
+   (owner?'<button class="btn btn-outline" style="margin-top:12px;width:100%" data-action="group-delete" data-id="'+esc(groupId)+'">Delete group</button>':'<button class="btn btn-outline" style="margin-top:12px;width:100%" data-action="group-leave" data-id="'+esc(groupId)+'">Leave group</button>')+
    '</aside></div>');
  }catch(err){toast(err.message)}
 }
 window.submitGroupPost=async function(groupId){
  const content=getVal('groupPostContent');
+ const input=document.getElementById('groupPostFiles');
+ const files=input&&input.files?Array.from(input.files):[];
  if(!content)return toast('Write a post first.');
+ for(const file of files){
+  if(file.size<=0||file.size>10*1024*1024)return toast('Each attachment must be between 1 byte and 10 MB.');
+  if(!studyGroupAttachmentMime(file))return toast('One or more selected file types are not supported.');
+ }
  try{
-  await window.CampusSphereAuth.createStudyGroupPost(groupId,content);
+  const post=await window.CampusSphereAuth.createStudyGroupPost(groupId,content);
+  const userId=window.CampusSphereAuth.userId();
+  const failures=[];
+  for(const file of files){
+   const id=(window.crypto&&window.crypto.randomUUID)?window.crypto.randomUUID():('xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(ch){const r=Math.random()*16|0;return(ch==='x'?r:(r&3|8)).toString(16)}));
+   const fileName=studyGroupSafeFileName(file.name);
+   const mimeType=studyGroupAttachmentMime(file);
+   const path=groupId+'/'+post.id+'/'+userId+'/'+id+'/'+fileName;
+   let uploaded=false;
+   try{
+    await window.CampusSphereAuth.uploadStudyGroupAttachmentObject(path,file,mimeType);
+    uploaded=true;
+    await window.CampusSphereAuth.createStudyGroupAttachment(groupId,post.id,{
+     id:id,fileName:fileName,mimeType:mimeType,sizeBytes:file.size,storagePath:path
+    });
+   }catch(error){
+    if(uploaded){try{await window.CampusSphereAuth.removeStudyGroupAttachmentObject(path)}catch(cleanupError){/* Keep the failed object private; report the original upload error. */}}
+    failures.push(file.name+': '+(error.message||'upload failed'));
+   }
+  }
+  closeModal();
   await openStudyGroup(groupId);
+  if(failures.length)toast('Post published. Some attachments failed: '+failures.join('; '));
+  else toast(files.length?'Post and attachments published.':'Post published.');
  }catch(err){toast(err.message)}
 };
+function showGroupReportModal(groupId,postId,commentId){
+ modal('<div class="modal-head"><h2>Report content</h2><button class="close-btn" onclick="closeModal()">×</button></div>'+
+  '<p class="muted small">Reports are visible only to the group owner and authorised batch moderators.</p>'+
+  '<div class="field"><label>Reason</label><select id="groupReportReason"><option value="SPAM">Spam</option><option value="HARASSMENT">Harassment</option><option value="INAPPROPRIATE">Inappropriate content</option><option value="MISINFORMATION">Misinformation</option><option value="OTHER">Other</option></select></div>'+
+  '<div class="field"><label>Details (optional)</label><textarea id="groupReportDetails" maxlength="1000" placeholder="Explain the concern."></textarea></div>'+
+  '<div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="submitStudyGroupReport(\''+esc(groupId)+'\',\''+esc(postId)+'\',\''+(commentId?esc(commentId):'')+'\')">Submit report</button></div>');
+}
+window.submitStudyGroupReport=async function(groupId,postId,commentId){
+ try{
+  await window.CampusSphereAuth.reportStudyGroupContent(groupId,postId,{
+   commentId:commentId||null,reason:getVal('groupReportReason'),details:getVal('groupReportDetails')
+  });
+  closeModal();
+  toast('Report submitted to the group moderators.');
+ }catch(err){toast(err.message)}
+};
+async function openStudyGroupModeration(groupId){
+ try{
+  const reports=await window.CampusSphereAuth.listStudyGroupReports(groupId);
+  const rows=(reports||[]).map(report=>{
+   const actions=report.status==='OPEN'
+    ?'<div class="form-actions"><button class="btn btn-outline" data-action="group-report-dismiss" data-id="'+esc(report.id)+'" data-group-id="'+esc(groupId)+'">Dismiss report</button><button class="btn btn-danger" data-action="group-report-remove" data-id="'+esc(report.id)+'" data-group-id="'+esc(groupId)+'">Remove content</button></div>'
+    :'';
+   return '<div class="moderation-item"><div class="panel-head"><strong>'+esc(report.reason)+'</strong><span class="tag '+(report.status==='OPEN'?'orange':'green')+'">'+esc(report.status)+'</span></div>'+
+    '<p class="small muted">Reported by '+esc(report.reporterName||'member')+' · '+esc((report.createdAt||'').slice(0,16).replace('T',' '))+'</p>'+
+    '<p>'+esc(report.contentExcerpt||'[Content unavailable]')+'</p>'+
+    (report.details?'<p class="small muted">Report details: '+esc(report.details)+'</p>':'')+
+    (report.resolutionNote?'<p class="small muted">Resolution: '+esc(report.resolutionNote)+'</p>':'')+actions+'</div>';
+  }).join('');
+  modal('<div class="modal-head"><div><h2>Moderation queue</h2><span class="small muted">Review member reports for this group.</span></div><button class="close-btn" onclick="closeModal()">×</button></div>'+
+   (rows||'<div class="empty-state">No reports have been submitted.</div>'));
+ }catch(err){toast(err.message)}
+}
+async function reviewStudyGroupReport(groupId,reportId,removeContent){
+ try{
+  if(removeContent){
+   const reports=await window.CampusSphereAuth.listStudyGroupReports(groupId);
+   const report=(reports||[]).find(item=>String(item.id)===String(reportId));
+   if(!report)throw new Error('Report not found.');
+   if(!report.commentId){
+    const attachments=await window.CampusSphereAuth.listStudyGroupAttachments(groupId,report.postId);
+    for(const attachment of attachments)await removeStudyGroupAttachmentObject(groupId,attachment);
+   }
+  }
+  await window.CampusSphereAuth.decideStudyGroupReport(groupId,reportId,{
+   status:removeContent?'RESOLVED':'DISMISSED',
+   removeContent:!!removeContent,
+   resolutionNote:removeContent?'Content removed after moderator review.':'Reviewed and dismissed by a moderator.'
+  });
+  await openStudyGroupModeration(groupId);
+  if(removeContent)toast('Reported content removed.');
+ }catch(err){toast(err.message)}
+}
+async function downloadStudyGroupAttachment(path,fileName){
+ try{
+  const blob=await window.CampusSphereAuth.downloadStudyGroupAttachmentFile(path);
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download=fileName||'study-group-attachment';
+  document.body.appendChild(link);link.click();link.remove();
+  window.setTimeout(function(){URL.revokeObjectURL(url)},30000);
+ }catch(err){toast(err.message||'The attachment could not be downloaded.')}
+}
+async function deleteStudyGroupAttachment(groupId,attachmentId,path){
+ if(!confirm('Remove this attachment from the discussion?'))return;
+ try{
+  await window.CampusSphereAuth.removeStudyGroupAttachmentObject(path);
+  await window.CampusSphereAuth.deleteStudyGroupAttachment(groupId,attachmentId);
+  await openStudyGroup(groupId);
+  toast('Attachment removed.');
+ }catch(err){toast(err.message)}
+}
+async function removeStudyGroupPost(groupId,postId){
+ if(!confirm('Remove this post and hide its replies and attachments?'))return;
+ try{
+  const attachments=await window.CampusSphereAuth.listStudyGroupAttachments(groupId,postId);
+  for(const attachment of attachments)await removeStudyGroupAttachmentObject(groupId,attachment);
+  await window.CampusSphereAuth.removeStudyGroupPost(groupId,postId);
+  await openStudyGroup(groupId);
+  toast('Post removed.');
+ }catch(err){toast(err.message)}
+}
+async function removeStudyGroupComment(groupId,postId,commentId){
+ if(!confirm('Remove this reply?'))return;
+ try{
+  await window.CampusSphereAuth.removeStudyGroupComment(groupId,postId,commentId);
+  await openStudyGroup(groupId);
+  toast('Reply removed.');
+ }catch(err){toast(err.message)}
+}
 
 function showGroupCommentModal(groupId,postId){
  modal('<div class="modal-head"><h2>Reply to discussion</h2><button class="close-btn" onclick="closeModal()">×</button></div>'+
