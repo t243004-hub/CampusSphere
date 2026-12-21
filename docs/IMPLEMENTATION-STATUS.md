@@ -2,7 +2,7 @@
 
 Updated: December 21, 2026
 
-## Live production release
+## Live production release — V12
 
 | Area | Status | Details |
 |---|---|---|
@@ -19,57 +19,69 @@ Updated: December 21, 2026
 | Member notifications | Live | Trigger-generated personal notifications and per-user read state |
 | Study groups | Live | Batch-scoped open/invite-only groups, posts, comments and member lists |
 | Administrator audit trail | Live | Admin-only batch change history, V9 |
-| Personal cloud files | Live | Private owner-scoped Storage, 25 MiB per file, signed downloads and delete; aggregate quotas are not implemented |
+| Personal cloud files | Live | Private owner-scoped Storage, 25 MiB per file, signed downloads and delete |
 | University academic catalogue | Live | Universities, departments, programs, terms, courses, offerings and enrollment (V10) |
 | Department-admin assignment security | Live | Privileged assignments restricted to platform-admin-checked procedures (V12) |
 | Google Drive | Not configured | OAuth connection and authorised account linking are not configured |
 | Telegram | Not configured | Bot account linking and delivery are not configured |
 
-## Academic catalogue — LIVE (V10–V12)
+## Merged in main — pending production deployment
 
-The academic catalogue is deployed to production. Flyway V10 adds university, department, program, term, course, offering and course-enrollment records, links official batch communities to academic terms, and enables department-scoped administration. V12 hardens administrator assignments so free-text registration fields cannot grant privileges.
+The following changes are merged and have passed GitHub PR validation. They are not listed as live because the latest confirmed Render deployment and production Flyway history remain at V12.
 
-Implemented in V10:
-- University and department records.
-- Department-scoped administrator assignments.
-- Academic programs and academic terms.
-- Catalogue courses, course offerings and student enrollment.
-- Official batch communities linked to academic terms.
-- Synchronization of catalogue offerings into the existing batch course/material workspace.
-- Capacity-aware enrollment and retained dropped-enrollment history.
-- Safe self-service display-name updates; student ID, department, semester and roles remain administrator-controlled.
-- Student and administrator academic catalogue screens.
+| Release | Implementation | Production status |
+|---|---|---|
+| V13 | Private study-group attachments, member reporting, moderator queue and content removal | Awaiting Render deployment |
+| V14 | 250 MiB per-account personal Storage quota, upload-boundary enforcement and usage meter | Awaiting Render deployment |
+| No migration | Authorised batch announcement edit/cancel API and frontend controls | Awaiting Render deployment |
+| V15 | Private personal calendar events with create/edit/delete | Awaiting Render deployment |
 
-V10, V11 and V12 are installed in production and verified successful in Flyway after the Render deployment.
+### V13 — Study-group attachments and moderation
 
-## Verified production security
+- Private `study-group-files` bucket with member-scoped object read/upload and uploader/moderator delete access.
+- Up to five attachments per post, 10 MiB each, with MIME, filename and object-path validation.
+- Members can report posts and replies; group owners and authorised batch moderators can review reports.
+- Removed posts and replies are hidden from normal discussion views.
 
-- V5 corrected the private Storage path helper; Storage access was tested with a normal student in a rollback-only transaction.
-- V6 creates personal notifications with RLS; a two-account transaction test confirmed only the recipient can read and mark their notification.
-- V6 revokes direct client privileges on `public.flyway_schema_history`. RLS remains disabled on that metadata table, with direct client privileges revoked.
-- V7 revokes direct client EXECUTE on the notification trigger helper.
-- V8 study groups enforce active batch membership, invite-only visibility and membership revocation. Rollback-only production tests confirmed discussion access is lost after batch departure.
-- V9 administrator audit records are readable only through an RLS policy checking batch-admin authority; anonymous and direct client write privileges are denied.
-- V10–V12 production policies were checked directly: new public tables have RLS, anonymous reads are denied, student enrollment writes use guarded database functions, and department administrator writes are restricted to platform-admin-checked functions.
-- The `batch-materials` and `personal-files` Storage buckets are private. The personal-file bucket enforces a 25 MiB per-file limit.
+### V14 — Personal Storage quota
 
-## Release blockers / governance
+- 250 MiB total personal Storage per student, in addition to the existing 25 MiB per-file limit.
+- Quota checked in the private Storage upload policy and again during metadata registration.
+- Usage endpoint and My Files progress meter report actual private Storage objects.
 
-- Student ID, department and semester values supplied during sign-up are unverified registration details; they cannot be edited through the student profile and do not confer privileges. Department-admin rights require an explicit platform-approved department mapping.
-- No university directory, department list, approved course catalogue or academic-term records have been fabricated. They must be entered by an authorised institution administrator.
-- A trusted PLATFORM_ADMIN must be established through the university-approved onboarding process before department administrators can be assigned. The application must not promote ordinary students automatically.
-- Supabase Auth leaked-password protection remains disabled and should be enabled in the project's Auth security settings.
-- The Supabase security advisor continues to flag RLS disabled on `public.flyway_schema_history`. The current privilege audit shows no direct grants to `anon` or `authenticated`; do not enable RLS without a migration-owner-compatible policy plan.
-- Google OAuth and Telegram bot credentials are not configured. No client secrets are stored in browser code or Git.
-- Study-group attachments, moderation tools, aggregate personal-storage quotas and multi-account end-to-end accessibility testing remain additional release work.
+### Batch announcement management
+
+- CR/ACR and authorised administrators can edit active batch announcements.
+- Cancellation changes the status to CANCELLED; cancelled events remain labelled in the feed and are removed from upcoming calendar lists.
+- Server-side `can_manage_batch` checks protect both operations.
+
+### V15 — Personal calendar
+
+- Each student can create, edit, list and delete private events.
+- Events support category, date, optional times, location and description.
+- The frontend shows personal events alongside shared batch announcements.
+
+## Production verification and security
+
+- V10, V11 and V12 are installed in production and verified successful in Flyway.
+- The `batch-materials` and `personal-files` Storage buckets are private; the personal-file bucket has a 25 MiB per-file limit.
+- The V13, V14 and V15 SQL chain passed a rollback-only execution against Supabase. Follow-up checks confirmed all test schema objects and the test bucket were rolled back; production Flyway remains at V12.
+- The production audit shows RLS enabled on application data tables. Supabase still flags RLS disabled on `public.flyway_schema_history`; the current privilege audit shows no direct grants to `anon` or `authenticated`. Do not enable RLS without a migration-owner-compatible policy plan.
+- Supabase Auth leaked-password protection remains disabled and should be enabled in Auth security settings.
+
+## Governance and external dependencies
+
+- Student ID, department and semester values supplied during sign-up are unverified registration details; they do not grant privileges.
+- A trusted PLATFORM_ADMIN must be established through the university-approved onboarding process. No student is automatically promoted.
+- University directory, department list, approved course catalogue and academic-term records must be entered by an authorised institution administrator.
+- Google OAuth and Telegram bot credentials are not configured; no client secrets are stored in browser code or Git.
 
 ## Latest deployment verification
 
-- Render deployment `dep-dck897u1egvs73dr9b50` on commit `429b90faef2ff0071317a3c72ec0e0d6cde9c4ec` is `live`.
-- Startup logs confirmed Spring Boot started successfully and the platform reported the service live.
-- Flyway V10, V11 and V12 all recorded `success=true` on December 21, 2026.
-- GitHub Actions frontend syntax, Java 26 backend tests and Docker validation on main completed successfully.
-- The `personal-files` bucket is verified private with a 25 MiB limit and owner-scoped Storage RLS policies.
+- Latest confirmed live Render deployment: `dep-dck897u1egvs73dr9b50`, commit `429b90faef2ff0071317a3c72ec0e0d6cde9c4ec`.
+- Render service is configured to deploy from `main`, but no newer deployment is present in the deployment list as of this status update.
+- Main branch now contains the merged PR #22–#25 work. The main-branch validation after the V15 merge is still running at the time this document was prepared.
+- Production Flyway history remains V12; V13–V15 are not yet recorded in production.
 
 ## Deployment endpoints
 
