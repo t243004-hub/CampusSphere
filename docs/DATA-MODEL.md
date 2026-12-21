@@ -60,3 +60,14 @@ This document describes the currently deployed collaboration model and the acade
 
 - Schema changes are forward-only Flyway migrations.
 - V1–V9 are installed in production. V10 is currently under CI/review and must not be treated as live until merged and deployed.
+
+
+## Personal private files (V11 — under validation)
+
+- `personal_files`: one metadata record per private object, with owner UUID, filename, MIME type, size, category, description and Storage path.
+- Private bucket `personal-files` holds the binary object.
+- Object path format: `<owner UUID>/<file UUID>/<sanitized file name>`.
+- RLS allows SELECT, INSERT and DELETE only for the authenticated owner; table UPDATE is not granted.
+- Storage SELECT requires a matching metadata record. Upload and deletion require the user's own UUID-scoped path.
+- Downloads use a 60-second signed URL; public bucket access is disabled.
+- Per-file maximum: 25 MiB.
