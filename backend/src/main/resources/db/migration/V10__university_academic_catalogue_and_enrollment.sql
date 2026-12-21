@@ -400,7 +400,7 @@ RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
 BEGIN
     IF (SELECT auth.uid()) IS NULL OR NOT app_private.is_academic_platform_admin() THEN
         RAISE EXCEPTION 'Only a platform administrator can assign department administrators'
@@ -434,7 +434,7 @@ BEGIN
     DO UPDATE SET assigned_by = EXCLUDED.assigned_by, is_active = true;
     RETURN true;
 END;
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION app_private.revoke_academic_department_admin(
     p_department_id uuid,
@@ -464,7 +464,7 @@ BEGIN
        );
     RETURN true;
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION app_private.assign_academic_department_admin(uuid, uuid)
     FROM PUBLIC, anon, authenticated;
@@ -583,7 +583,7 @@ BEGIN
        AND status = 'ACTIVE';
     RETURN true;
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION app_private.enroll_academic_course(uuid, uuid)
     FROM PUBLIC, anon, authenticated;
