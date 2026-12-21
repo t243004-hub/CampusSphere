@@ -238,6 +238,61 @@
         method: "POST", body: JSON.stringify({ body: body })
       });
     },
+    listStudyGroupAttachments: function (groupId, postId) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/posts/" + encodeURIComponent(postId) + "/attachments");
+    },
+    createStudyGroupAttachment: function (groupId, postId, attachment) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/posts/" + encodeURIComponent(postId) + "/attachments", {
+        method: "POST", body: JSON.stringify(attachment)
+      });
+    },
+    deleteStudyGroupAttachment: function (groupId, attachmentId) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/attachments/" + encodeURIComponent(attachmentId), {
+        method: "DELETE"
+      });
+    },
+    uploadStudyGroupAttachmentObject: async function (path, file, contentType) {
+      if (!client || !live) throw new Error("Sign in before uploading a study-group attachment.");
+      var result = await client.storage.from("study-group-files").upload(path, file, {
+        contentType: contentType, cacheControl: "3600", upsert: false
+      });
+      if (result.error) throw result.error;
+      return result.data;
+    },
+    downloadStudyGroupAttachmentFile: async function (path) {
+      if (!client || !live) throw new Error("Sign in before downloading a study-group attachment.");
+      var result = await client.storage.from("study-group-files").download(path);
+      if (result.error) throw result.error;
+      return result.data;
+    },
+    removeStudyGroupAttachmentObject: async function (path) {
+      if (!client || !live) throw new Error("Sign in before removing a study-group attachment.");
+      var result = await client.storage.from("study-group-files").remove([path]);
+      if (result.error) throw result.error;
+      return result.data;
+    },
+    reportStudyGroupContent: function (groupId, postId, report) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/posts/" + encodeURIComponent(postId) + "/reports", {
+        method: "POST", body: JSON.stringify(report)
+      });
+    },
+    listStudyGroupReports: function (groupId) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/reports");
+    },
+    decideStudyGroupReport: function (groupId, reportId, decision) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/reports/" + encodeURIComponent(reportId), {
+        method: "PATCH", body: JSON.stringify(decision)
+      });
+    },
+    removeStudyGroupPost: function (groupId, postId) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/posts/" + encodeURIComponent(postId), {
+        method: "DELETE"
+      });
+    },
+    removeStudyGroupComment: function (groupId, postId, commentId) {
+      return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/posts/" + encodeURIComponent(postId)
+        + "/comments/" + encodeURIComponent(commentId), { method: "DELETE" });
+    },
     leaveStudyGroup: function (groupId) {
       return apiRequest("/api/study-groups/" + encodeURIComponent(groupId) + "/leave", { method: "POST" });
     },
