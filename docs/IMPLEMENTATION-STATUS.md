@@ -63,3 +63,12 @@ V10 was exercised in a transaction that was rolled back against the current data
 - Frontend: https://t243004-hub.github.io/CampusSphere/
 - Backend: https://campussphere-api-tsbm.onrender.com/
 - Repository: https://github.com/t243004-hub/CampusSphere
+
+
+## Personal file storage release under validation
+
+PR #20 adds a private `personal-files` Supabase Storage bucket and `personal_files` metadata table. Files are stored under a path scoped to the authenticated user's UUID; only that account may list metadata, upload, sign a download URL or delete its own object. The file limit is 25 MiB per file and the backend enforces category, MIME type, filename and exact owner-scoped path validation.
+
+The frontend My Files page uses the Supabase user's authenticated storage session, does not store file binaries or metadata in browser localStorage, and removes an uploaded object if metadata registration fails.
+
+Migration V11 was run together with V10 inside a transaction and rolled back successfully. This is a dry-run only. V11 has not been installed in production.
