@@ -75,147 +75,14 @@ public class StudyGroupAttachmentService {
         requireGroupMember(groupId);
         requireVisiblePost(groupId, postId);
         validate(userId, groupId, postId, request);
-
         Integer uploadedObjectCount = jdbc.queryForObject("""
                 SELECT count(*) FROM storage.objects
                 WHERE bucket_id = 'study-group-files'
                   AND name = ?
                   AND owner_id = ?
                   AND CASE
-                        WHEN COALESCE(metadata->>'size', '') ~ '^[0-9]+        jdbc.queryForObject("""
-                SELECT id FROM public.study_group_posts
-                WHERE id = ? AND group_id = ? AND moderation_status = 'VISIBLE'
-                FOR UPDATE
-                """, UUID.class, postId, groupId);
-        Integer existingCount = jdbc.queryForObject("""
-                SELECT count(*) FROM public.study_group_attachments
-                WHERE group_id = ? AND post_id = ?
-                """, Integer.class, groupId, postId);
-        if (existingCount != null && existingCount >= 5) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "A discussion post can contain up to five attachments.");
-        }
-
-        try {
-            jdbc.update("""
-                    INSERT INTO public.study_group_attachments
-                        (id, group_id, post_id, batch_id, uploader_id, file_name,
-                         mime_type, size_bytes, storage_path)
-                    SELECT ?, ?, ?, post.batch_id, ?, ?, ?, ?, ?
-                    FROM public.study_group_posts post
-                    WHERE post.id = ? AND post.group_id = ?
-                      AND post.moderation_status = 'VISIBLE'
-                    """,
-                    request.id(), groupId, postId, userId, request.fileName().trim(),
-                    request.mimeType().trim().toLowerCase(Locale.ROOT),
-                    request.sizeBytes(), request.storagePath().trim(), postId, groupId);
-            return find(groupId, postId, request.id());
-        } catch (DataIntegrityViolationException exception) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "The attachment record already exists or the private object path is invalid.");
-        }
-    }
-
-    @Transactional
-    public void delete(Jwt jwt, UUID groupId, UUID attachmentId) {
-        UUID userId = authenticatedUser(jwt);
-        rlsContext.apply(userId);
-        List<StudyGroupAttachmentResponse> rows = jdbc.query("""
-                SELECT id, group_id, post_id, uploader_id, file_name,
-                       mime_type, size_bytes, storage_path, created_at
-                FROM public.study_group_attachments
-                WHERE group_id = ? AND id = ?
-                """, MAPPER, groupId, attachmentId);
-        if (rows.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Attachment not found.");
-        }
-        StudyGroupAttachmentResponse attachment = rows.getFirst();
-        if (!attachment.uploaderId().equals(userId)) requireGroupManager(groupId);
-        jdbc.update("DELETE FROM public.study_group_attachments WHERE group_id = ? AND id = ?",
-                groupId, attachmentId);
-    }
-
-    private StudyGroupAttachmentResponse find(UUID groupId, UUID postId, UUID id) {
-        List<StudyGroupAttachmentResponse> rows = jdbc.query("""
-                SELECT id, group_id, post_id, uploader_id, file_name,
-                       mime_type, size_bytes, storage_path, created_at
-                FROM public.study_group_attachments
-                WHERE group_id = ? AND post_id = ? AND id = ?
-                """, MAPPER, groupId, postId, id);
-        if (rows.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Attachment could not be found.");
-        }
-        return rows.getFirst();
-    }
-
-    private void validate(UUID userId, UUID groupId, UUID postId,
-                          StudyGroupAttachmentRequest request) {
-        String mimeType = request.mimeType().trim().toLowerCase(Locale.ROOT);
-        if (!ALLOWED_MIME_TYPES.contains(mimeType)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This attachment type is not supported.");
-        }
-        if (request.sizeBytes() == null || request.sizeBytes() <= 0 || request.sizeBytes() > MAX_FILE_SIZE) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Attachments must be between 1 byte and 10 MB.");
-        }
-        String fileName = request.fileName().trim();
-        if (fileName.isBlank() || fileName.length() > 255 || fileName.contains("/")
-                || fileName.contains("\\") || fileName.contains("..")
-                || !fileName.matches("[A-Za-z0-9 _.,'!&$@=;:+?()\\-]+")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "The attachment filename contains unsupported characters.");
-        }
-        String expectedPath = groupId + "/" + postId + "/" + userId + "/"
-                + request.id() + "/" + fileName;
-        if (!expectedPath.equals(request.storagePath().trim())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "The attachment path must match this group, post and account.");
-        }
-    }
-
-    private void requireVisiblePost(UUID groupId, UUID postId) {
-        Integer count = jdbc.queryForObject("""
-                SELECT count(*) FROM public.study_group_posts
-                WHERE id = ? AND group_id = ? AND moderation_status = 'VISIBLE'
-                """, Integer.class, postId, groupId);
-        if (count == null || count == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Discussion post not found.");
-        }
-    }
-
-    private void requireGroupMember(UUID groupId) {
-        Boolean allowed = jdbc.queryForObject(
-                "SELECT app_private.is_study_group_member(?)", Boolean.class, groupId);
-        if (!Boolean.TRUE.equals(allowed)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Join this study group to access attachments.");
-        }
-    }
-
-    private void requireGroupMemberOrManager(UUID groupId) {
-        Boolean allowed = jdbc.queryForObject(
-                "SELECT app_private.is_study_group_member(?) OR app_private.can_manage_study_group(?)",
-                Boolean.class, groupId, groupId);
-        if (!Boolean.TRUE.equals(allowed)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Join this study group or hold a batch moderation role to view attachments.");
-        }
-    }
-
-    private void requireGroupManager(UUID groupId) {
-        Boolean allowed = jdbc.queryForObject(
-                "SELECT app_private.can_manage_study_group(?)", Boolean.class, groupId);
-        if (!Boolean.TRUE.equals(allowed)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the uploader or a group moderator can remove this attachment.");
-        }
-    }
-
-    private UUID authenticatedUser(Jwt jwt) {
-        try { return rlsContext.userIdFromSubject(jwt.getSubject()); }
-        catch (IllegalArgumentException exception) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, exception.getMessage());
-        }
-    }
-}
-
+                        WHEN COALESCE(metadata->>'size', '') <> ''
+                         AND COALESCE(metadata->>'size', '') !~ '[^0-9]'
                         THEN (metadata->>'size')::bigint = ?
                         ELSE false
                       END
