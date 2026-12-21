@@ -10,7 +10,7 @@ This document describes the currently deployed collaboration model and the acade
 - `academic_department_admins` (V10): explicit department-to-administrator assignments. A department administrator is scoped to mapped departments.
 - Global roles such as PLATFORM_ADMIN and DEPARTMENT_ADMIN are never writable by student self-service.
 
-## Academic catalogue (V10)
+## Academic catalogue (V10 — live)
 
 - `academic_universities`: institution name, stable slug and country code.
 - `academic_departments`: department within one university.
@@ -56,13 +56,15 @@ This document describes the currently deployed collaboration model and the acade
 - Shared file binaries remain in private object storage; PostgreSQL stores metadata and references.
 - No institutional records or privileged roles are seeded without an authorised source.
 
+Migrations V10, V11 and V12 are installed in production; the private bucket and owner-scoped RLS policies have been verified.
+
 ## Deployment discipline
 
 - Schema changes are forward-only Flyway migrations.
 - V1–V9 are installed in production. V10 is currently under CI/review and must not be treated as live until merged and deployed.
 
 
-## Personal private files (V11 — under validation)
+## Personal private files (V11 — live)
 
 - `personal_files`: one metadata record per private object, with owner UUID, filename, MIME type, size, category, description and Storage path.
 - Private bucket `personal-files` holds the binary object.
