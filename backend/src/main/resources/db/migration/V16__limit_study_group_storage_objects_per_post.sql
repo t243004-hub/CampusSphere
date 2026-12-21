@@ -123,7 +123,8 @@ AS $attachment_object$
               AND object_record.name = p_path
               AND object_record.owner_id = p_owner::text
               AND CASE
-                    WHEN COALESCE(object_record.metadata->>'size', '') ~ '^[0-9]+$'
+                    WHEN COALESCE(object_record.metadata->>'size', '') <> ''
+                     AND COALESCE(object_record.metadata->>'size', '') !~ '[^0-9]'
                     THEN (object_record.metadata->>'size')::bigint = p_size_bytes
                     ELSE false
                   END
