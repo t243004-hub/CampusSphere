@@ -53,4 +53,4 @@ The demo preview can show sample data. Authenticated live screens must use recor
 
 ## Private personal file storage
 
-The next personal-file release is being prepared in [PR #20](https://github.com/t243004-hub/CampusSphere/pull/20). It adds per-user private files, a 25 MB per-file limit, owner-only Storage policies, and short-lived signed download links. It must not be considered live until V11 is installed and the Render backend deployment is verified.
+Private per-user file storage is live: owner-only object access, a 25 MB per-file limit, authenticated upload/list/delete, and short-lived signed downloads.
