@@ -132,6 +132,13 @@ CREATE TRIGGER trg_guard_study_group_comment_moderation
 BEFORE UPDATE ON public.study_group_comments
 FOR EACH ROW EXECUTE FUNCTION app_private.guard_study_group_moderation_fields();
 
+CREATE POLICY study_group_comments_moderate_update
+ON public.study_group_comments FOR UPDATE TO authenticated
+USING (app_private.can_manage_study_group(group_id))
+WITH CHECK (app_private.can_manage_study_group(group_id));
+
+GRANT UPDATE ON public.study_group_comments TO authenticated;
+
 CREATE TABLE public.study_group_reports (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     group_id uuid NOT NULL,
