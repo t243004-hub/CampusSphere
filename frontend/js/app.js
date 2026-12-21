@@ -202,6 +202,57 @@ function renderCalendar(){
  return heading('Calendar & Timetable','Your personal schedule and official course events.')+'<div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">December 2026</h3><span class="tag">Month view</span></div>'+miniCalendar()+'<div class="notice-box" style="margin-top:15px">Demo calendar preview.</div></div><div class="panel"><div class="panel-head"><h3 class="panel-title">Upcoming academic events</h3><span class="tag">'+events.length+' events</span></div>'+events.map(e=>'<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(e.course)+' · '+esc(e.date)+' · '+esc(e.start||'')+'</span></div><span class="tag">'+esc(e.type)+'</span></div>').join('')+'</div></div>';
 }
 
+function showPersonalCalendarEventModal(eventId=null){
+ if(!window.CampusSphereAuth?.isLive())return toast('Sign in to save personal calendar events.');
+ const existing=eventId?(data.personalCalendarEvents||[]).find(e=>String(e.id)===String(eventId)):null;
+ if(eventId&&!existing)return toast('Calendar event not found. Refresh and try again.');
+ const value=field=>esc(existing?.[field]??'');
+ const category=existing?.category||'PERSONAL';
+ modal('<div class="modal-head"><h2>'+(existing?'Edit personal event':'Add personal event')+'</h2><button class="close-btn" onclick="closeModal()">×</button></div>'+
+ '<div class="form-grid"><div class="field full"><label>Event title</label><input id="personalEventTitle" maxlength="180" value="'+value('title')+'" placeholder="e.g. ETE-3522 Class Test" required></div>'+
+ '<div class="field"><label>Category</label><select id="personalEventCategory">'+
+ ['PERSONAL','STUDY','EXAM','REMINDER'].map(x=>'<option value="'+x+'" '+(x===category?'selected':'')+'>'+({PERSONAL:'Personal',STUDY:'Study session',EXAM:'Exam / test',REMINDER:'Reminder'}[x])+'</option>').join('')+
+ '</select></div><div class="field"><label>Date</label><input id="personalEventDate" type="date" value="'+value('eventDate')+'" required></div>'+
+ '<div class="field"><label>Start time (optional)</label><input id="personalEventStart" type="time" value="'+value('startTime').slice(0,5)+'"></div>'+
+ '<div class="field"><label>End time (optional)</label><input id="personalEventEnd" type="time" value="'+value('endTime').slice(0,5)+'"></div>'+
+ '<div class="field full"><label>Location (optional)</label><input id="personalEventLocation" maxlength="180" value="'+value('location')+'" placeholder="e.g. ETE Lab or Online"></div>'+
+ '<div class="field full"><label>Description (optional)</label><textarea id="personalEventDescription" maxlength="2000" placeholder="Add notes or preparation details">'+value('description')+'</textarea></div></div>'+
+ '<div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="savePersonalCalendarEvent('+(existing?'''+esc(existing.id)+''':'null')+')">'+(existing?'Save changes':'Save event')+'</button></div>');
+}
+window.savePersonalCalendarEvent=async function(eventId=null){
+ if(!window.CampusSphereAuth?.isLive())return toast('Sign in to save personal calendar events.');
+ const payload={
+  title:getVal('personalEventTitle'),category:getVal('personalEventCategory'),
+  eventDate:getVal('personalEventDate'),startTime:getVal('personalEventStart')||null,
+  endTime:getVal('personalEventEnd')||null,location:getVal('personalEventLocation'),
+  description:getVal('personalEventDescription')
+ };
+ if(!payload.title||!payload.eventDate)return toast('Enter an event title and date.');
+ if(payload.startTime&&payload.endTime&&payload.endTime<payload.startTime)return toast('End time must be after start time.');
+ try{
+  if(eventId)await window.CampusSphereAuth.updatePersonalCalendarEvent(eventId,payload);
+  else await window.CampusSphereAuth.createPersonalCalendarEvent(payload);
+  await loadPersonalCalendarEvents();
+  closeModal();renderPage('calendar');
+  toast(eventId?'Personal event updated.':'Personal event saved.');
+ }catch(err){toast(err.message)}
+};
+window.deletePersonalCalendarEvent=async function(eventId){
+ const event=(data.personalCalendarEvents||[]).find(e=>String(e.id)===String(eventId));
+ if(!event)return toast('Calendar event not found.');
+ if(!confirm('Delete "'+event.title+'" from your personal calendar?'))return;
+ try{
+  await window.CampusSphereAuth.deletePersonalCalendarEvent(eventId);
+  await loadPersonalCalendarEvents();
+  renderPage('calendar');
+  toast('Personal event deleted.');
+ }catch(err){toast(err.message)}
+};
+window.refreshPersonalCalendar=async function(){
+ data.personalCalendarLoaded=false;
+ await loadPersonalCalendarEvents();
+ if(document.getElementById('page-calendar')?.classList.contains('active'))renderPage('calendar');
+};
 function renderFiles(){
  if(window.CampusSphereAuth?.isLive()){
   const files=data.personalFiles||[];
@@ -839,6 +890,10 @@ document.addEventListener('click',async e=>{
  if(act==='create-batch-announcement')showBatchAnnouncementModal();
  if(act==='edit-batch-announcement'&&window.CampusSphereAuth?.isLive())showBatchAnnouncementModal(id);
  if(act==='cancel-batch-announcement'&&window.CampusSphereAuth?.isLive())cancelBatchAnnouncement(id);
+ if(act==='add-personal-calendar-event'&&window.CampusSphereAuth?.isLive())showPersonalCalendarEventModal();
+ if(act==='edit-personal-calendar-event'&&window.CampusSphereAuth?.isLive())showPersonalCalendarEventModal(id);
+ if(act==='delete-personal-calendar-event'&&window.CampusSphereAuth?.isLive())deletePersonalCalendarEvent(id);
+ if(act==='refresh-personal-calendar'&&window.CampusSphereAuth?.isLive())refreshPersonalCalendar();
  if(act==='copy-batch-code'){const code=action.dataset.code||'';if(code&&navigator.clipboard?.writeText){navigator.clipboard.writeText(code).then(()=>toast('Invite code copied.')).catch(()=>toast('Invite code: '+code))}else toast('Invite code: '+code)}
  if(act==='submit-batch-announcement')publishBatchAnnouncement();
  if(act==='delete-task'){if(window.CampusSphereAuth?.isLive()){try{await window.CampusSphereAuth.deleteTask(id)}catch(err){return toast(err.message)}}data.tasks=data.tasks.filter(t=>String(t.id)!==String(id));persist();renderPage('tasks');toast('Task deleted.')}
