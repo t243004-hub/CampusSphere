@@ -1,5 +1,6 @@
 package com.campussphere.service;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
@@ -58,10 +59,20 @@ class StudyGroupServiceAuthorizationTest {
     @Test
     void nonMemberCannotReadGroupPosts() {
         UUID groupId = UUID.fromString("11111111-1111-4111-8111-111111111111");
-        when(jdbc.queryForObject("SELECT app_private.is_study_group_member(?)", Boolean.class, groupId))
-                .thenReturn(false);
+        when(jdbc.queryForObject(
+                "SELECT app_private.is_study_group_member(?) OR app_private.can_manage_study_group(?)",
+                Boolean.class, groupId, groupId)).thenReturn(false);
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
                 () -> service.posts(jwt, groupId));
         assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+    }
+
+    @Test
+    void batchModeratorCanReadGroupPostsWithoutMembership() {
+        UUID groupId = UUID.fromString("11111111-1111-4111-8111-111111111111");
+        when(jdbc.queryForObject(
+                "SELECT app_private.is_study_group_member(?) OR app_private.can_manage_study_group(?)",
+                Boolean.class, groupId, groupId)).thenReturn(true);
+        assertDoesNotThrow(() -> service.posts(jwt, groupId));
     }
 }
