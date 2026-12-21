@@ -1,64 +1,62 @@
-# Initial Data Model
+# CampusSphere — Data Model
 
-This is the first-pass domain model. It is not yet a production database migration.
+This document describes the currently deployed collaboration model and the academic catalogue extension prepared in V10.
 
-## Identity and university structure
-- University (id, name, slug)
-- Department (id, university_id, name, code)
-- AcademicTerm (id, department_id, label, start_date, end_date)
-- Course (id, department_id, code, title, credit, term_id)
-- User (id, email, password_hash, display_name, status)
-- StudentProfile (user_id, student_id, batch, department_id)
-- CourseEnrollment (course_id, user_id, status)
-- CourseRole (course_id, user_id, role, assigned_by)
+## Identity and permissions
+
+- `student_profiles`: authenticated account identity, display name, student ID, department, semester and server-controlled global role.
+- `batch_communities`: semester/batch workspace, invite code, creator and active state.
+- `batch_memberships`: per-batch STUDENT, CR or ACR role and membership state.
+- `academic_department_admins` (V10): explicit department-to-administrator assignments. A department administrator is scoped to mapped departments.
+- Global roles such as PLATFORM_ADMIN and DEPARTMENT_ADMIN are never writable by student self-service.
+
+## Academic catalogue (V10)
+
+- `academic_universities`: institution name, stable slug and country code.
+- `academic_departments`: department within one university.
+- `academic_department_admins`: authorised administrative scope, assigned by a platform administrator.
+- `academic_programs`: degree program within a department.
+- `academic_terms`: academic year/term, optional program, semester number, date range and status.
+- `academic_courses`: department catalogue course with code, title and credits.
+- `academic_course_offerings`: a course offered in a particular academic term/section, including instructor and optional capacity.
+- `academic_course_enrollments`: per-user active or dropped enrollment in a term offering.
+- `batch_communities` can be marked official and linked to a department, program and academic term.
+- `batch_courses.catalogue_course_id` links the existing batch collaboration course to its catalogue course. Offerings are synchronized into the official batch course workspace.
+
+### Enrollment rules
+
+- A student must be an active member of the official batch for the offering's department and academic term.
+- The database checks the matching term and department, serializes capacity checks on the course offering, and prevents over-enrollment.
+- Students can enroll or drop through authenticated API functions. Direct client write privileges on enrollment records are not granted.
+- Dropped enrollment history remains in the database and can be reactivated only if capacity permits.
 
 ## Personal workspace
-- PersonalNote (id, owner_user_id, course_id nullable, title, body, visibility)
-- Task (id, owner_user_id, course_id nullable, title, due_at, priority, status)
-- PersonalCalendarEvent (id, owner_user_id, source_event_id nullable, title, start_at, end_at)
-- Bookmark (id, owner_user_id, target_type, target_id)
 
-## Course collaboration
-- Announcement (id, course_id, author_user_id, type, title, body, status, published_at)
-- AcademicEvent (id, course_id, announcement_id, event_type, starts_at, ends_at, location)
-- CourseMaterial (id, course_id, uploader_user_id, object_key, file_name, mime_type, size_bytes, approval_status)
-- Discussion (id, course_id, author_user_id, title, body)
-- Comment (id, discussion_id, author_user_id, body)
-- CourseMembership (course_id, user_id, joined_at, status)
+- `personal_notes`: private student notes, with an optional reference to a saved shared material.
+- `personal_tasks`: private tasks and deadlines.
+- `personal_saved_materials` / source-material references: one-click save records without duplicating the shared file.
 
-## Department resources
-- LibraryMaterial (id, department_id, course_id nullable, uploader_user_id, category_id, object_key, file_name, size_bytes, approval_status)
-- MaterialCategory (id, department_id, name)
+## Batch collaboration
 
-## Notifications and integrations
-- Notification (id, user_id, type, title, body, target_type, target_id, read_at)
-- TelegramConnection (user_id, telegram_user_id, linked_at, status)
-- GoogleDriveConnection (user_id, encrypted_refresh_token, connected_at, status)
+- `batch_courses`: courses visible to a batch.
+- `batch_materials`: shared metadata and storage object references.
+- `batch_announcements`: batch-level academic updates and event information.
+- `batch_notifications`: personal notification records created for eligible recipients.
+- `study_groups`, `study_group_memberships`, `study_group_posts`, `study_group_comments`: private or open discussion spaces inside a batch.
+- `batch_audit_log`: append-only records for relevant changes to batch membership, announcements, courses, materials and study-group activity.
 
-## Core invariants
-- Private notes are owned by one student unless explicitly shared.
-- Course CR permissions are scoped to a single course assignment.
-- A published academic announcement creates at most one associated event.
-- Updating an announcement updates its event rather than duplicating it.
-- File metadata belongs in PostgreSQL; binary file contents belong in object storage or a permitted Drive location.
-- Every administrative change should have an audit record.
+## Security invariants
 
-## Official semester community (added in this build)
+- Public-schema tables have row-level security and narrowly scoped grants.
+- Database policies and server-side services enforce the same authorisation boundaries.
+- A student's self-service profile update is limited to `full_name`; student ID, department, semester and role cannot be self-assigned.
+- Department administrators can manage only departments explicitly assigned to them. Platform administrators manage university-wide setup and administrator assignments.
+- A former batch member loses access to batch materials and study-group content.
+- Invite-only study groups are hidden unless the exact invite code or existing membership is validated.
+- Shared file binaries remain in private object storage; PostgreSQL stores metadata and references.
+- No institutional records or privileged roles are seeded without an authorised source.
 
-A semester community represents the shared official space for one department and academic term (for example, EEE · 5th Semester). All eligible students can join according to the community join policy. A community has one active CR appointment and can have multiple ACR appointments. CR and ACR permissions apply to that community and its course resource areas.
+## Deployment discipline
 
-Each semester community contains or links to course offerings. Materials are always attached to a specific course offering, even when shown from the semester community page. This keeps ETE-3521 resources separate from ETE-3522 resources.
-
-### Personal save behavior
-
-When a student chooses **Save to My Notes**, CampusSphere creates a `personal_saved_materials` reference to the shared `academic_materials` record. It does not duplicate the PDF or slide deck. The student's saved list groups references by course. Actual file access continues to follow the original material's permission policy. A student can remove their personal reference without deleting the shared material.
-
-### CR / ACR workflow
-
-- Platform/department administration appoints the CR and ACRs.
-- CR and ACRs can publish semester/course materials within their assigned community scope.
-- Uploaded material metadata includes its course, category, uploader, timestamp and object-storage key.
-- Students can view permitted material and independently save it to their own workspace.
-- Staff appointments and material actions must be authorized server-side in the live backend.
-
-The browser MVP demonstrates these interactions locally. The accompanying SQL file is a reference schema for a future hosted PostgreSQL deployment; it is not automatically applied by this preview.
+- Schema changes are forward-only Flyway migrations.
+- V1–V9 are installed in production. V10 is currently under CI/review and must not be treated as live until merged and deployed.
