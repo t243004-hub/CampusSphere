@@ -278,6 +278,35 @@
       if (result.error) throw result.error;
       return result.data;
     },
+    listPersonalFiles: function () { return apiRequest("/api/personal-files"); },
+    createPersonalFile: function (file) {
+      return apiRequest("/api/personal-files", { method: "POST", body: JSON.stringify(file) });
+    },
+    deletePersonalFile: function (id) {
+      return apiRequest("/api/personal-files/" + encodeURIComponent(id), { method: "DELETE" });
+    },
+    uploadPersonalFileObject: async function (path, file, contentType) {
+      if (!client || !live) throw new Error("Sign in before uploading a personal file.");
+      var result = await client.storage.from("personal-files").upload(path, file, {
+        contentType: contentType,
+        cacheControl: "3600",
+        upsert: false
+      });
+      if (result.error) throw result.error;
+      return result.data;
+    },
+    downloadPersonalFileUrl: async function (path) {
+      if (!client || !live) throw new Error("Sign in before downloading a personal file.");
+      var result = await client.storage.from("personal-files").createSignedUrl(path, 60);
+      if (result.error) throw result.error;
+      return result.data.signedUrl;
+    },
+    removePersonalFileObject: async function (path) {
+      if (!client || !live) throw new Error("Sign in before removing a personal file.");
+      var result = await client.storage.from("personal-files").remove([path]);
+      if (result.error) throw result.error;
+      return result.data;
+    },
     downloadBatchMaterialFile: async function (path) {
       if (!client || !live) throw new Error("Sign in before downloading a shared file.");
       var result = await client.storage.from("batch-materials").download(path);
