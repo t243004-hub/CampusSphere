@@ -41,3 +41,8 @@ The code has passed frontend syntax validation and Java backend tests. Docker im
 - Keep service-role keys, database credentials, bot tokens and OAuth secrets out of browser code and Git.
 - Apply schema changes through forward Flyway migrations only.
 - Do not call a feature live until the migration, backend deployment and frontend release have been checked.
+
+
+## Personal file storage (V11)
+
+PR #20 prepares a real My Files workflow using Supabase's private Storage bucket. The frontend uploads directly with the signed-in user's Supabase session, registers metadata through the backend, downloads with short-lived signed links and deletes the object plus metadata. Database, object and backend ownership checks must all pass before production release. The migration has been dry-run together with V10 in a rolled-back transaction, not installed in production.
