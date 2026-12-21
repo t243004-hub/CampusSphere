@@ -587,11 +587,12 @@
 
     var callbackError = readAuthCallbackError();
     var stored;
+    var sessionTimeoutId;
     try {
       stored = await Promise.race([
         client.auth.getSession(),
         new Promise(function (resolve) {
-          window.setTimeout(function () {
+          sessionTimeoutId = window.setTimeout(function () {
             resolve({ startupTimeout: true });
           }, 12000);
         })
@@ -599,6 +600,8 @@
     } catch (error) {
       renderGate("login", "CampusSphere could not restore your saved session: " + error.message + ". You can sign in again below.");
       return;
+    } finally {
+      if (sessionTimeoutId) window.clearTimeout(sessionTimeoutId);
     }
 
     if (stored && stored.startupTimeout) {
