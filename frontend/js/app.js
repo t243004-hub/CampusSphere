@@ -148,18 +148,22 @@ function renderNotes(){
  return html;
 }
 function renderTasks(){return `${heading('My Tasks','Assignments, lab reports and study goals in one place.',`<button class="btn btn-primary" data-action="add-task">＋ Add Task</button>`)}<div class="panel"><div class="panel-head"><h3 class="panel-title">Task list</h3><span class="tag">${data.tasks.filter(t=>!t.done).length} open tasks</span></div>${data.tasks.map(t=>`<div class="task-row"><input type="checkbox" class="task-check" data-task="${t.id}" ${t.done?'checked':''}><div class="row-main"><strong style="${t.done?'text-decoration:line-through;color:#8992a7':''}">${esc(t.title)}</strong><span>${esc(t.course)} · Deadline ${esc(t.due)}</span></div><span class="tag ${t.priority==='High'?'red':t.priority==='Medium'?'orange':'green'}">${esc(t.priority)}</span><button class="action-link" data-action="delete-task" data-id="${t.id}">Delete</button></div>`).join('')}</div>`}
+function batchAnnouncementActions(announcement){
+ if(!canManageBatch()||String(announcement.status||'').toUpperCase()==='CANCELLED')return '';
+ return '<div class="group-inline-actions"><button class="action-link" data-action="edit-batch-announcement" data-id="'+esc(announcement.id)+'">Edit</button><button class="action-link danger-link" data-action="cancel-batch-announcement" data-id="'+esc(announcement.id)+'">Cancel</button></div>';
+}
 function renderCalendar(){
  if(window.CampusSphereAuth?.isLive()&&data.batchDataLoaded){
-  const events=(data.batchAnnouncements||[]).filter(a=>a.eventDate).sort((a,b)=>String(a.eventDate+' '+(a.startTime||'00:00')).localeCompare(String(b.eventDate+' '+(b.startTime||'00:00'))));
+  const events=(data.batchAnnouncements||[]).filter(a=>a.eventDate&&String(a.status||'').toUpperCase()!=='CANCELLED').sort((a,b)=>String(a.eventDate+' '+(a.startTime||'00:00')).localeCompare(String(b.eventDate+' '+(b.startTime||'00:00'))));
   const today=new Date().toISOString().slice(0,10);
   const upcoming=events.filter(e=>String(e.eventDate)>=today);
   const rows=events.map(function(e){
    const when=new Date(e.eventDate+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
    const time=e.startTime?(e.startTime+(e.endTime?' – '+e.endTime:'')):'Time not specified';
    const extra=(e.syllabus?'<span>'+esc(e.syllabus)+'</span>':'')+(e.details?'<span>'+esc(e.details)+'</span>':'');
-   return '<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(when)+' · '+esc(time)+' · '+esc(e.announcementType)+'</span>'+extra+'</div><span class="tag '+(String(e.eventDate)>=today?'blue':'muted')+'">'+(String(e.eventDate)>=today?'Upcoming':'Past')+'</span></div>';
+   return '<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(when)+' · '+esc(time)+' · '+esc(e.announcementType)+'</span>'+extra+'</div><span class="tag '+(String(e.eventDate)>=today?'blue':'muted')+'">'+(String(e.eventDate)>=today?'Upcoming':'Past')+'</span>'+batchAnnouncementActions(e)+'</div>';
   }).join('');
-  const upcomingRows=upcoming.map(function(e){return '<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(e.eventDate)+' · '+esc(e.startTime||'Time not specified')+'</span></div><span class="tag blue">'+esc(e.announcementType)+'</span></div>'}).join('');
+  const upcomingRows=upcoming.map(function(e){return '<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(e.eventDate)+' · '+esc(e.startTime||'Time not specified')+'</span></div><span class="tag blue">'+esc(e.announcementType)+'</span>'+batchAnnouncementActions(e)+'</div>'}).join('');
   return heading('Academic Calendar',data.activeBatch?'Events and deadlines published to '+data.activeBatch.name+'.':'Join a batch community to receive academic events.')+'<div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">Upcoming events</h3><span class="tag">'+upcoming.length+'</span></div>'+(upcomingRows||'<div class="empty-state">No upcoming batch events have been posted.</div>')+'</div><div class="panel"><div class="panel-head"><h3 class="panel-title">All published events</h3><span class="tag">'+events.length+'</span></div>'+(rows||'<div class="empty-state">Announcements with event dates will appear here.</div>')+'</div></div>';
  }
  const events=[...data.announcements.filter(a=>a.status!=='Cancelled'),...data.events];
@@ -390,7 +394,7 @@ function renderLiveBatchCommunity(){
  <div class="grid stats-grid">${stat(b.memberCount,'Active members','♧')}${stat(staff.filter(m=>m.membershipRole==='CR').length,'CR appointed','♛','blue')}${stat(staff.filter(m=>m.membershipRole==='ACR').length,'ACRs appointed','✓','green')}${stat(announcements.length,'Batch updates','⚑','orange')}</div>
  <div class="grid two-col"><div class="panel"><div class="panel-head"><div><h3 class="panel-title">Batch leadership</h3><span class="small muted">Appointments are assigned by an authorized administrator.</span></div></div>${staff.map(m=>`<div class="team-row"><span class="${m.membershipRole==='CR'?'role-badge':'tag blue'}">${m.membershipRole}</span><strong>${esc(m.fullName)}</strong><span class="small muted">${esc(m.studentId||m.department||'Batch member')}</span></div>`).join('')||'<div class="empty-state">No CR or ACR has been appointed yet.</div>'}</div>
  <div class="panel"><div class="panel-head"><div><h3 class="panel-title">Members</h3><span class="small muted">Only members of this batch can view this list.</span></div><span class="tag">${members.length} people</span></div>${members.map(m=>`<div class="course-row"><div class="avatar" style="width:34px;height:34px;font-size:11px">${initials(m.fullName)}</div><div class="row-main"><strong>${esc(m.fullName)}</strong><span>${esc(m.studentId||'Student')} · ${esc(m.semester||b.semester)}</span></div><span class="tag ${m.membershipRole==='CR'?'green':m.membershipRole==='ACR'?'blue':''}">${esc(m.membershipRole)}</span></div>`).join('')||'<div class="empty-state">No members yet.</div>'}</div></div>
- <div class="panel" style="margin-top:15px"><div class="panel-head"><div><h3 class="panel-title">Batch announcements</h3><span class="small muted">Updates published by the appointed CR and ACR team.</span></div>${canManageBatch()?'<button class="text-link" data-action="create-batch-announcement">Publish update →</button>':''}</div>${announcements.map(a=>`<div class="announcement-row"><div class="bullet-icon">⚑</div><div class="row-main"><strong>${esc(a.title)}</strong><span>${esc(a.announcementType)} · ${esc(a.eventDate||'No event date')} · ${esc(a.createdByName||'Representative')}</span>${a.details?`<span>${esc(a.details)}</span>`:''}</div><span class="tag">${esc(a.status)}</span></div>`).join('')||'<div class="empty-state">No batch announcements have been published.</div>'}</div>
+ <div class="panel" style="margin-top:15px"><div class="panel-head"><div><h3 class="panel-title">Batch announcements</h3><span class="small muted">Updates published by the appointed CR and ACR team.</span></div>${canManageBatch()?'<button class="text-link" data-action="create-batch-announcement">Publish update →</button>':''}</div>${announcements.map(a=>`<div class="announcement-row"><div class="bullet-icon">⚑</div><div class="row-main"><strong>${esc(a.title)}</strong><span>${esc(a.announcementType)} · ${esc(a.eventDate||'No event date')} · ${esc(a.createdByName||'Representative')}</span>${a.details?`<span>${esc(a.details)}</span>`:''}</div><span class="tag ${String(a.status).toUpperCase()==='CANCELLED'?'red':''}">${esc(a.status)}</span>${batchAnnouncementActions(a)}</div>`).join('')||'<div class="empty-state">No batch announcements have been published.</div>'}</div>
  <div class="notice-box" style="margin-top:14px">Your CR/ACR role belongs to this batch only. Being a CR or ACR in another community does not grant permissions here.</div>
  ${window.CampusSphereMaterials?.renderPanel() || ''}`;
 }
@@ -420,17 +424,54 @@ window.joinBatchFromModal=async function(){
  if(!code)return toast('Enter an invite code.');
  try{const joined=await window.CampusSphereAuth.joinBatch(code);await refreshLiveBatchData(joined.id);closeModal();renderPage('batch-community');toast('You joined '+joined.name+'.')}catch(err){toast(err.message)}
 };
-function showBatchAnnouncementModal(){
- if(!canManageBatch())return toast('Only the appointed CR or ACR can publish batch announcements.');
- modal(`<div class="modal-head"><h2>Publish batch announcement</h2><button class="close-btn" onclick="closeModal()">×</button></div>
- <div class="form-grid"><div class="field full"><label>Title</label><input id="batchAnnTitle" maxlength="180" placeholder="e.g. Class test on Linear Block Codes"></div><div class="field"><label>Type</label><select id="batchAnnType"><option>General</option><option>Class</option><option>Class Test</option><option>Exam</option><option>Assignment</option><option>Deadline</option><option>Meeting</option></select></div><div class="field"><label>Topic (optional)</label><input id="batchAnnTopic" maxlength="180" placeholder="Topic or course"></div><div class="field"><label>Event date (optional)</label><input id="batchAnnDate" type="date"></div><div class="field"><label>Start time (optional)</label><input id="batchAnnStart" type="time"></div><div class="field"><label>End time (optional)</label><input id="batchAnnEnd" type="time"></div><div class="field full"><label>Syllabus / scope (optional)</label><textarea id="batchAnnSyllabus" maxlength="4000"></textarea></div><div class="field full"><label>Details</label><textarea id="batchAnnDetails" maxlength="5000" placeholder="Add instructions or details for your batch..."></textarea></div></div>
- <div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="publishBatchAnnouncement()">Publish</button></div>`);
+function showBatchAnnouncementModal(announcementId=null){
+ if(!canManageBatch())return toast('Only an appointed CR/ACR or authorized administrator can manage batch announcements.');
+ const existing=announcementId?(data.batchAnnouncements||[]).find(a=>String(a.id)===String(announcementId)):null;
+ if(announcementId&&!existing)return toast('Announcement not found. Refresh the batch and try again.');
+ window.batchAnnouncementEditingId=existing?existing.id:null;
+ const value=field=>esc(existing?.[field]??'');
+ const types=['General','Class','Class Test','Exam','Assignment','Deadline','Meeting'];
+ if(existing?.announcementType&&!types.includes(existing.announcementType))types.push(existing.announcementType);
+ const selectedType=existing?.announcementType||'General';
+ modal('<div class="modal-head"><h2>'+(existing?'Edit batch announcement':'Publish batch announcement')+'</h2><button class="close-btn" onclick="closeModal()">×</button></div>'+
+ '<div class="form-grid"><div class="field full"><label>Title</label><input id="batchAnnTitle" maxlength="180" value="'+value('title')+'" placeholder="e.g. Class test on Linear Block Codes"></div>'+
+ '<div class="field"><label>Type</label><select id="batchAnnType">'+types.map(t=>'<option value="'+esc(t)+'" '+(t===selectedType?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></div>'+
+ '<div class="field"><label>Topic (optional)</label><input id="batchAnnTopic" maxlength="180" value="'+value('topic')+'" placeholder="Topic or course"></div>'+
+ '<div class="field"><label>Event date (optional)</label><input id="batchAnnDate" type="date" value="'+value('eventDate')+'"></div>'+
+ '<div class="field"><label>Start time (optional)</label><input id="batchAnnStart" type="time" value="'+value('startTime').slice(0,5)+'"></div>'+
+ '<div class="field"><label>End time (optional)</label><input id="batchAnnEnd" type="time" value="'+value('endTime').slice(0,5)+'"></div>'+
+ '<div class="field full"><label>Syllabus / scope (optional)</label><textarea id="batchAnnSyllabus" maxlength="4000">'+value('syllabus')+'</textarea></div>'+
+ '<div class="field full"><label>Details</label><textarea id="batchAnnDetails" maxlength="5000" placeholder="Add instructions or details for your batch...">'+value('details')+'</textarea></div></div>'+
+ '<div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="publishBatchAnnouncement()">'+(existing?'Save changes':'Publish')+'</button></div>');
 }
 window.publishBatchAnnouncement=async function(){
  if(!data.activeBatch)return toast('Select a batch community first.');
+ if(!canManageBatch())return toast('You are not authorized to manage announcements in this batch.');
  const payload={title:getVal('batchAnnTitle'),announcementType:getVal('batchAnnType'),topic:getVal('batchAnnTopic'),eventDate:getVal('batchAnnDate')||null,startTime:getVal('batchAnnStart')||null,endTime:getVal('batchAnnEnd')||null,syllabus:getVal('batchAnnSyllabus'),details:getVal('batchAnnDetails')};
  if(!payload.title)return toast('Enter an announcement title.');
- try{await window.CampusSphereAuth.createBatchAnnouncement(data.activeBatch.id,payload);await refreshLiveBatchData(data.activeBatch.id);closeModal();renderPage('batch-community');toast('Batch announcement published.')}catch(err){toast(err.message)}
+ try{
+  const currentPage=document.querySelector('.page.active')?.id?.replace('page-','')||'batch-community';
+  const editingId=window.batchAnnouncementEditingId;
+  if(editingId)await window.CampusSphereAuth.updateBatchAnnouncement(data.activeBatch.id,editingId,payload);
+  else await window.CampusSphereAuth.createBatchAnnouncement(data.activeBatch.id,payload);
+  await refreshLiveBatchData(data.activeBatch.id);
+  window.batchAnnouncementEditingId=null;
+  closeModal();renderPage(currentPage);
+  toast(editingId?'Announcement updated.':'Batch announcement published.');
+ }catch(err){toast(err.message)}
+};
+window.cancelBatchAnnouncement=async function(announcementId){
+ if(!data.activeBatch||!canManageBatch())return toast('You are not authorized to manage announcements in this batch.');
+ const item=(data.batchAnnouncements||[]).find(a=>String(a.id)===String(announcementId));
+ if(!item)return toast('Announcement not found. Refresh the batch and try again.');
+ if(!confirm('Cancel "'+item.title+'"? It will remain visible as cancelled, but will no longer appear as an upcoming calendar event.'))return;
+ try{
+  const currentPage=document.querySelector('.page.active')?.id?.replace('page-','')||'batch-community';
+  await window.CampusSphereAuth.cancelBatchAnnouncement(data.activeBatch.id,announcementId);
+  await refreshLiveBatchData(data.activeBatch.id);
+  renderPage(currentPage);
+  toast('Announcement cancelled.');
+ }catch(err){toast(err.message)}
 };
 function showLiveBatchStaffModal(){
  if(!canAssignBatchRoles())return toast('Only a platform or department administrator can appoint CR/ACR roles.');
@@ -476,7 +517,7 @@ function renderFeed(){
   const rows=items.map(function(a){
    const date=a.eventDate||((a.createdAt||'').slice(0,10))||'Recently';
    const details=a.details?'<span>'+esc(a.details)+'</span>':'';
-   return '<div class="announcement-row"><div class="bullet-icon">⚑</div><div class="row-main"><strong>'+esc(a.title)+'</strong><span>'+esc(a.announcementType)+' · '+esc(a.topic||'General update')+' · '+esc(date)+'</span>'+details+'</div><span class="tag">'+esc(a.status)+'</span></div>';
+   return '<div class="announcement-row"><div class="bullet-icon">⚑</div><div class="row-main"><strong>'+esc(a.title)+'</strong><span>'+esc(a.announcementType)+' · '+esc(a.topic||'General update')+' · '+esc(date)+'</span>'+details+'</div><span class="tag '+(String(a.status).toUpperCase()==='CANCELLED'?'red':'')+'">'+esc(a.status)+'</span>'+batchAnnouncementActions(a)+'</div>';
   }).join('');
   return heading('Batch Community Feed',data.activeBatch?'Official updates from '+data.activeBatch.name+'.':'Join a batch community to see its official updates.')+'<div class="panel"><div class="tabs"><span class="tag green">Live batch updates</span></div>'+(rows||'<div class="empty-state">No announcements have been published to this batch yet.</div>')+'</div>';
  }
@@ -763,6 +804,8 @@ document.addEventListener('click',async e=>{
   if(act==='manage-batch-staff')showBatchStaffModal();
  if(act==='create-batch')showBatchCreateModal();
  if(act==='create-batch-announcement')showBatchAnnouncementModal();
+ if(act==='edit-batch-announcement'&&window.CampusSphereAuth?.isLive())showBatchAnnouncementModal(id);
+ if(act==='cancel-batch-announcement'&&window.CampusSphereAuth?.isLive())cancelBatchAnnouncement(id);
  if(act==='copy-batch-code'){const code=action.dataset.code||'';if(code&&navigator.clipboard?.writeText){navigator.clipboard.writeText(code).then(()=>toast('Invite code copied.')).catch(()=>toast('Invite code: '+code))}else toast('Invite code: '+code)}
  if(act==='submit-batch-announcement')publishBatchAnnouncement();
  if(act==='delete-task'){if(window.CampusSphereAuth?.isLive()){try{await window.CampusSphereAuth.deleteTask(id)}catch(err){return toast(err.message)}}data.tasks=data.tasks.filter(t=>String(t.id)!==String(id));persist();renderPage('tasks');toast('Task deleted.')}

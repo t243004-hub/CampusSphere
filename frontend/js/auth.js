@@ -127,6 +127,16 @@
         method: "POST", body: JSON.stringify(announcement)
       });
     },
+    updateBatchAnnouncement: function (batchId, announcementId, announcement) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/announcements/" + encodeURIComponent(announcementId), {
+        method: "PATCH", body: JSON.stringify(announcement)
+      });
+    },
+    cancelBatchAnnouncement: function (batchId, announcementId) {
+      return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/announcements/" + encodeURIComponent(announcementId) + "/cancel", {
+        method: "POST", body: JSON.stringify({})
+      });
+    },
     listBatchAuditLog: function (batchId, limit) {
       return apiRequest("/api/batches/" + encodeURIComponent(batchId) + "/audit-log?limit=" + encodeURIComponent(limit || 50));
     },
