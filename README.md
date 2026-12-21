@@ -24,7 +24,7 @@ The frontend is hosted on GitHub Pages. Authenticated features use the Spring Bo
 
 ## Academic catalogue release
 
-The university/department/program/academic-term/course catalogue, official batch links, scoped department administrator management and capacity-checked course enrollment are being prepared in [PR #19](https://github.com/t243004-hub/CampusSphere/pull/19). Do not treat these features as live until the PR is merged, Flyway V10 is installed and the Render deployment is verified.
+The university/department/program/academic-term/course catalogue, official batch links, scoped department administrator management and capacity-checked course enrollment are live (Flyway V10–V12).
 
 See:
 - [Implementation status](docs/IMPLEMENTATION-STATUS.md)
