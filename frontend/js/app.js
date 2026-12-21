@@ -153,8 +153,21 @@ function renderCalendar(){
  return heading('Calendar & Timetable','Your personal schedule and official course events.')+'<div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">December 2026</h3><span class="tag">Month view</span></div>'+miniCalendar()+'<div class="notice-box" style="margin-top:15px">Demo calendar preview.</div></div><div class="panel"><div class="panel-head"><h3 class="panel-title">Upcoming academic events</h3><span class="tag">'+events.length+' events</span></div>'+events.map(e=>'<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(e.course)+' · '+esc(e.date)+' · '+esc(e.start||'')+'</span></div><span class="tag">'+esc(e.type)+'</span></div>').join('')+'</div></div>';
 }
 
-function renderFiles(){return `${heading('My Files','Your private academic documents and Drive links.',`<button class="btn btn-primary" data-action="demo-upload">↑ Add file</button>`)}<div class="notice-box" style="margin-bottom:14px">Demo mode: file records can be added for preview, but actual cloud upload will be enabled after storage is connected.</div><div class="panel"><div class="panel-head"><h3 class="panel-title">Personal documents</h3><span class="tag">Private workspace</span></div>${data.files.map(f=>`<div class="material-row"><div class="bullet-icon">▤</div><div class="row-main"><strong>${esc(f.name)}</strong><span>${esc(f.size)} · Added ${esc(f.date)}</span></div><button class="action-link" data-action="delete-file" data-id="${f.id}">Remove</button></div>`).join('')||'<div class="empty-state">No personal files added in this preview.</div>'}</div>`}
-function renderCourses(){return `${heading('My Courses','Your course communities and academic workspaces.')}<div class="grid two-col">${data.courses.map(c=>`<div class="panel"><div class="panel-head"><span class="course-code">${c.code.split('-')[1]}</span><span class="tag green">Joined</span></div><h3 class="panel-title">${esc(c.code)} — ${esc(c.name)}</h3><p class="muted small">Instructor: ${esc(c.teacher)}</p><div class="panel-head" style="margin:14px 0 0"><span class="small muted">${c.members} members · CR: ${esc(c.cr)}</span><button class="btn btn-light" data-action="open-course" data-id="${c.id}">Open course →</button></div></div>`).join('')}</div>`}
+function renderFiles(){
+ if(window.CampusSphereAuth?.isLive()){
+  return heading('My Files','Personal cloud-file storage is not enabled in the live account yet.')
+   +'<div class="panel"><div class="notice-box">Your private notes and saved course materials are available now. Personal file uploads, storage quotas and personal download management are still being prepared, so this page does not accept demo-only file records in live mode.</div><button class="btn btn-light" data-page="notes">Open My Notes</button><button class="btn btn-light" data-page="batch-community">Open course materials</button></div>';
+ }
+ return `${heading('My Files','Your private academic documents and Drive links.',`<button class="btn btn-primary" data-action="demo-upload">↑ Add file</button>`)}<div class="notice-box" style="margin-bottom:14px">Demo mode: file records can be added for preview, but actual cloud upload is not connected.</div><div class="panel"><div class="panel-head"><h3 class="panel-title">Personal documents</h3><span class="tag">Private workspace</span></div>${data.files.map(f=>`<div class="material-row"><div class="bullet-icon">▤</div><div class="row-main"><strong>${esc(f.name)}</strong><span>${esc(f.size)} · Added ${esc(f.date)}</span></div><button class="action-link" data-action="delete-file" data-id="${f.id}">Remove</button></div>`).join('')||'<div class="empty-state">No personal files added in this preview.</div>'}</div>`;
+}
+function renderCourses(){
+ if(window.CampusSphereAuth?.isLive()){
+  return heading('My Courses',data.activeBatch?'Courses in '+data.activeBatch.name+'.':'Join a batch community to see your course list.')
+   +'<div class="grid two-col">'+data.courses.map(c=>'<div class="panel"><div class="panel-head"><span class="course-code">'+esc(String(c.code||'').split('-').pop())+'</span><span class="tag green">Batch course</span></div><h3 class="panel-title">'+esc(c.code)+' — '+esc(c.name)+'</h3><p class="muted small">'+esc(c.description||'No course description provided.')+'</p><div class="panel-head" style="margin:14px 0 0"><span class="small muted">'+c.members+' batch members · CR: '+esc(c.cr)+'</span><button class="btn btn-light" data-action="open-course" data-id="'+esc(c.id)+'">Open course →</button></div></div>').join('')+'</div>'
+   +(data.courses.length?'':'<div class="panel empty-state">No courses have been added to this batch yet. The appointed CR, ACR or administrator can add the course list.</div>');
+ }
+ return `${heading('My Courses','Your course communities and academic workspaces.')}<div class="grid two-col">${data.courses.map(c=>`<div class="panel"><div class="panel-head"><span class="course-code">${c.code.split('-')[1]}</span><span class="tag green">Joined</span></div><h3 class="panel-title">${esc(c.code)} — ${esc(c.name)}</h3><p class="muted small">Instructor: ${esc(c.teacher)}</p><div class="panel-head" style="margin:14px 0 0"><span class="small muted">${c.members} members · CR: ${esc(c.cr)}</span><button class="btn btn-light" data-action="open-course" data-id="${c.id}">Open course →</button></div></div>`).join('')}</div>`;
+}
 function renderGroups(){
  if(window.CampusSphereAuth?.isLive()){
   const groups=data.groups||[];
@@ -214,7 +227,19 @@ async function refreshLiveBatchData(preferredBatchId){
    id:a.id,title:a.title,course:data.activeBatch?.name||'Batch Community',type:a.announcementType,
    date:a.eventDate,start:a.startTime||'',end:a.endTime||'',details:a.details,syllabus:a.syllabus
   }));
-  if(window.CampusSphereMaterials) await window.CampusSphereMaterials.refresh(data.activeBatch);
+  if(data.activeBatch){
+   const batchCourses=await window.CampusSphereAuth.listBatchCourses(data.activeBatch.id);
+   const representatives=data.batchMembers.filter(m=>m.membershipRole==='CR').map(m=>m.fullName);
+   data.courses=(Array.isArray(batchCourses)?batchCourses:[]).map(course=>({
+    id:course.id,code:course.courseCode,name:course.courseName,
+    teacher:course.instructorName||'',members:data.activeBatch.memberCount||0,
+    cr:representatives[0]||'Not appointed',description:course.description||''
+   }));
+   if(window.CampusSphereMaterials) await window.CampusSphereMaterials.refresh(data.activeBatch);
+  }else{
+   data.courses=[];
+   if(window.CampusSphereMaterials) await window.CampusSphereMaterials.refresh(null);
+  }
   data.batchDataLoaded=true;
   persist();
   updateRoleUI();
