@@ -576,6 +576,14 @@ document.addEventListener('change',async function(event){
   try{await refreshLiveBatchData(event.target.value);renderPage('batch-community')}
   catch(err){toast(err.message)}
  }
+ if(event.target&&event.target.id==='academicDepartmentSelect'&&window.CampusSphereAuth?.isLive()){
+  data.academicCatalog.loaded=false;
+  await loadAcademicCatalogue(event.target.value,null);
+ }
+ if(event.target&&event.target.id==='academicTermSelect'&&window.CampusSphereAuth?.isLive()){
+  data.academicCatalog.loaded=false;
+  await loadAcademicCatalogue(data.academicCatalog.departmentId,event.target.value);
+ }
 });
 
 document.addEventListener('click',async e=>{
