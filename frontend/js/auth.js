@@ -335,6 +335,7 @@
     },
     userId: function () { return currentSession && currentSession.user ? currentSession.user.id : null; },
     listPersonalFiles: function () { return apiRequest("/api/personal-files"); },
+    getPersonalFileUsage: function () { return apiRequest("/api/personal-files/usage"); },
     createPersonalFile: function (file) {
       return apiRequest("/api/personal-files", { method: "POST", body: JSON.stringify(file) });
     },
