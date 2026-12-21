@@ -8,6 +8,7 @@ import java.util.UUID;
 import com.campussphere.config.RlsContext;
 import com.campussphere.model.PersonalFileRequest;
 import com.campussphere.model.PersonalFileResponse;
+import com.campussphere.model.PersonalFileUsageResponse;
 import jakarta.transaction.Transactional;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -20,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class PersonalFileService {
     private static final long MAX_FILE_SIZE = 25L * 1024L * 1024L;
+    private static final long MAX_USER_STORAGE_SIZE = 250L * 1024L * 1024L;
 
     private static final Set<String> ALLOWED_CATEGORIES = Set.of(
             "Personal Document", "Lecture Notes", "Assignment", "Lab Report",
@@ -75,6 +77,26 @@ public class PersonalFileService {
     }
 
     @Transactional
+    public PersonalFileUsageResponse usage(Jwt jwt) {
+        UUID ownerId = authenticatedUser(jwt);
+        rlsContext.apply(ownerId);
+        return jdbc.queryForObject("""
+                SELECT count(*)::bigint AS file_count,
+                       COALESCE(sum(size_bytes), 0)::bigint AS used_bytes
+                FROM public.personal_files
+                WHERE owner_id = ?
+                """, (rs, rowNum) -> {
+                    long fileCount = rs.getLong("file_count");
+                    long usedBytes = rs.getLong("used_bytes");
+                    long availableBytes = Math.max(0L, MAX_USER_STORAGE_SIZE - usedBytes);
+                    double usagePercent = Math.min(100.0,
+                            Math.round(usedBytes * 1000.0 / MAX_USER_STORAGE_SIZE) / 10.0);
+                    return new PersonalFileUsageResponse(fileCount, usedBytes,
+                            MAX_USER_STORAGE_SIZE, availableBytes, usagePercent);
+                }, ownerId);
+    }
+
+    @Transactional
     public PersonalFileResponse create(Jwt jwt, PersonalFileRequest request) {
         UUID ownerId = authenticatedUser(jwt);
         rlsContext.apply(ownerId);
@@ -95,6 +117,12 @@ public class PersonalFileService {
                     request.storagePath().trim());
             return find(ownerId, id);
         } catch (DataIntegrityViolationException exception) {
+            String causeMessage = exception.getMostSpecificCause() == null
+                    ? "" : String.valueOf(exception.getMostSpecificCause().getMessage());
+            if (causeMessage.toLowerCase(Locale.ROOT).contains("personal storage quota exceeded")) {
+                throw new ResponseStatusException(HttpStatus.INSUFFICIENT_STORAGE,
+                        "Your personal storage limit is 250 MiB. Delete older files or choose a smaller file.");
+            }
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "This file record already exists or the private storage object does not match the metadata.");
         }
