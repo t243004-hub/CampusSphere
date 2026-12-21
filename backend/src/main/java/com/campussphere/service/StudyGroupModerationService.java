@@ -170,15 +170,15 @@ public class StudyGroupModerationService {
     public void removeOwnOrModeratePost(Jwt jwt, UUID groupId, UUID postId) {
         UUID userId = authenticatedUser(jwt);
         rlsContext.apply(userId);
-        requireGroupMember(groupId);
+        requireGroupManager(groupId);
         Integer changed = jdbc.update("""
                 UPDATE public.study_group_posts
                 SET moderation_status = 'REMOVED', moderated_by = ?, moderated_at = now(),
                     moderation_note = 'Removed by author or group moderator', updated_at = now()
                 WHERE id = ? AND group_id = ?
-                  AND (author_id = ? OR app_private.can_manage_study_group(group_id))
+                  AND app_private.can_manage_study_group(group_id)
                   AND moderation_status = 'VISIBLE'
-                """, userId, postId, groupId, userId);
+                """, userId, postId, groupId);
         if (changed == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
                     "Post not found or you do not have permission to remove it.");
@@ -189,15 +189,15 @@ public class StudyGroupModerationService {
     public void removeOwnOrModerateComment(Jwt jwt, UUID groupId, UUID postId, UUID commentId) {
         UUID userId = authenticatedUser(jwt);
         rlsContext.apply(userId);
-        requireGroupMember(groupId);
+        requireGroupManager(groupId);
         Integer changed = jdbc.update("""
                 UPDATE public.study_group_comments
                 SET moderation_status = 'REMOVED', moderated_by = ?, moderated_at = now(),
                     moderation_note = 'Removed by author or group moderator'
                 WHERE id = ? AND group_id = ? AND post_id = ?
-                  AND (author_id = ? OR app_private.can_manage_study_group(group_id))
+                  AND app_private.can_manage_study_group(group_id)
                   AND moderation_status = 'VISIBLE'
-                """, userId, commentId, groupId, postId, userId);
+                """, userId, commentId, groupId, postId);
         if (changed == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
                     "Reply not found or you do not have permission to remove it.");
