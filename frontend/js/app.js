@@ -64,7 +64,14 @@ data.personalFiles ||= [];
 data.personalFilesLoaded = false;
 data.personalFilesLoading = false;
 data.personalFilesError = null;
-function persist(){localStorage.setItem(KEY,JSON.stringify(data))}
+function persist(){
+ const snapshot={...data};
+ delete snapshot.personalFiles;
+ delete snapshot.personalFilesLoaded;
+ delete snapshot.personalFilesLoading;
+ delete snapshot.personalFilesError;
+ localStorage.setItem(KEY,JSON.stringify(snapshot));
+}
 // Local preview files are kept in IndexedDB (not LocalStorage) so PDFs and slides can be downloaded again.
 const FILE_DB='CampusSphereFiles', FILE_STORE='uploads';
 function openFileDb(){return new Promise((resolve,reject)=>{if(!('indexedDB' in window))return reject(new Error('IndexedDB unavailable'));const req=indexedDB.open(FILE_DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(FILE_STORE))req.result.createObjectStore(FILE_STORE)};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
@@ -179,7 +186,7 @@ function personalFileMime(file){
  return byExtension[ext]||'';
 }
 function safePersonalFileName(name){
- let value=String(name||'').normalize('NFKD').replace(/[^A-Za-z0-9 _.,'!&$@=;:+?()\\-]/g,'_').replace(/\\s+/g,'_').replace(/\\.\\.+/g,'.').replace(/^\\.+/,'');
+ let value=String(name||'').normalize('NFKD').replace(/[^A-Za-z0-9 _.,'!&$@=;:+?()\-]/g,'_').replace(/\s+/g,'_').replace(/\.\.+/g,'.').replace(/^\.+/,'');
  value=value.slice(0,255);
  return value||'personal-file';
 }
