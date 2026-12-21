@@ -1,32 +1,51 @@
 # CampusSphere
 
-CampusSphere is a university academic workspace and course-collaboration platform.
+CampusSphere is a university academic workspace and student collaboration platform. It combines semester batch communities, course materials, a personal study workspace, announcements, study groups and administrator tools.
 
-## Website preview
+## Live website
 
-- Live frontend: https://t243004-hub.github.io/CampusSphere/
-- The static frontend is deployed from `frontend/` using GitHub Pages.
-- GitHub Pages does not run the Java backend.
+- Frontend: https://t243004-hub.github.io/CampusSphere/
+- Backend API: https://campussphere-api-tsbm.onrender.com/
+- GitHub repository: https://github.com/t243004-hub/CampusSphere
 
-## Project structure
+The frontend is hosted on GitHub Pages. Authenticated features use the Spring Boot API hosted on Render and Supabase Authentication/PostgreSQL.
 
-- `frontend/` — responsive browser application
-- `backend/` — Java 26 / Spring Boot API
-- `docs/` — architecture, database, API and setup documentation
-- `.github/workflows/` — GitHub Pages deployment
+## Live features
 
-## Authentication and database milestone
+- Supabase email/password authentication and JWT-backed profiles.
+- Private personal notes and tasks.
+- Batch communities, invite codes and membership directory.
+- Batch-scoped CR/ACR roles and administrator appointments.
+- Course-wise shared materials in private Supabase Storage.
+- One-click Save to My Notes without duplicating the source file.
+- Batch announcements, feed, academic event calendar and notifications.
+- Open and invite-only study groups with member-only posts and replies.
+- Administrator-only batch audit trail.
 
-The authentication branch introduces Supabase email/password registration, Spring Security JWT verification, PostgreSQL student profiles, and per-user notes/tasks with RLS.
+## Academic catalogue release
 
-The Supabase project URL and publishable key are configured in the frontend. For the remaining Java API hosting and private database setup, follow [Render Deployment](docs/RENDER-DEPLOYMENT.md) and [Authentication and Database Setup](docs/AUTH-AND-DATABASE-SETUP.md).
+The university/department/program/academic-term/course catalogue, official batch links, scoped department administrator management and capacity-checked course enrollment are being prepared in [PR #19](https://github.com/t243004-hub/CampusSphere/pull/19). Do not treat these features as live until the PR is merged, Flyway V10 is installed and the Render deployment is verified.
 
-The frontend continues to run in demo mode until `frontend/js/config.js` contains the deployed backend URL as well. The current UI refresh improves readability, page hierarchy and form controls.
+See:
+- [Implementation status](docs/IMPLEMENTATION-STATUS.md)
+- [Data model](docs/DATA-MODEL.md)
+- [Release roadmap](docs/NEXT-STEPS.md)
+- [Authentication and database setup](docs/AUTH-AND-DATABASE-SETUP.md)
+- [Render deployment](docs/RENDER-DEPLOYMENT.md)
 
-## Security
+## Security and governance
 
-Never commit a real `.env`, database password, Supabase service_role key, Google OAuth secret or Telegram bot token. The frontend may contain only the Supabase URL and publishable/anon key. Do not use real student data until the backend and RLS policies are deployed and verified.
+- Student accounts cannot self-assign student IDs, departments, semesters or privileged roles.
+- Department administrator access is scoped to explicitly assigned departments.
+- Row-level security and least-privilege database grants protect private notes, batch content and files.
+- A university-approved process must establish the first platform administrator. The project does not fabricate official records or promote students automatically.
+- Supabase service-role keys, database passwords, Telegram bot tokens and OAuth secrets must never be stored in frontend code or Git.
 
-## Current scope
+## Features still requiring configuration or additional development
 
-Live authentication and personal note/task persistence are the first backend milestone. Course communities, CR/ACR appointments, shared materials, one-click save references, Google Drive and Telegram still require subsequent implementation and configuration.
+- Personal cloud-file storage and file quotas.
+- Google Drive OAuth and Telegram account linking.
+- Study-group attachments and moderation.
+- Full end-to-end, accessibility and mobile-device release testing.
+
+The demo preview can show sample data. Authenticated live screens must use records returned by the backend and clearly distinguish any feature that is not yet enabled.

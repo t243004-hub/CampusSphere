@@ -2,39 +2,64 @@
 
 Updated: December 21, 2026
 
+## Live production release
+
 | Area | Status | Details |
 |---|---|---|
-| Responsive website | Deployed | GitHub Pages preview |
-| Supabase email/password authentication | Implemented | Confirmation redirect targets the deployed frontend |
-| JWT validation and student-profile bootstrap | Deployed | Spring Boot validates Supabase JWTs and loads the signed-in profile |
+| Responsive website | Deployed | GitHub Pages frontend |
+| Supabase email/password authentication | Live | Email confirmation and session refresh |
+| JWT validation and student-profile bootstrap | Live | Spring Boot validates Supabase JWTs and loads the signed-in profile |
 | Personal notes and tasks | Live | Authenticated CRUD backed by PostgreSQL and RLS |
-| Batch communities | Live | Join/create, membership directory, invitation codes and batch-scoped roles |
-| CR/ACR appointments | Live API | Requires platform administrator or matching department administrator |
-| Batch announcements | Live | Published by CR/ACR or authorized administrators and persisted in PostgreSQL |
-| Course-wise materials | Live | Batch courses, metadata, private Supabase Storage and per-member access policies |
-| Save to My Notes | Live | Adds a private reference to the original shared material |
-| Batch feed and calendar | This release | Frontend reads live batch announcement and event records |
-| Member notifications | Live | Database-generated personal notifications with per-user read state; recipient-only read updates |
-| Flyway metadata privileges | This release | Public client roles lose direct privileges; RLS advisory remains for owner-policy review |
-| Study groups | Live | Batch-scoped open/invite-only groups, owner membership, discussion posts, comments and member lists |
-| Personal cloud files | Demo | Personal file storage and quotas remain to be implemented |
-| Google Drive | Not configured | Requires OAuth client and authorized Drive access |
-| Telegram | Not configured | Requires bot token and secure account linking |
-| University/department/course catalogue | Not implemented | Live structure is currently based on semester batch and batch course list |
-| Audit trail | This release | Append-only, administrator-only records for batch role, announcement, course, material and study-group changes |\n| Administration | Partially live | CR/ACR appointments and batch audit trail are live; full university, course and enrollment management remain |
-| Deployment | Live | GitHub Pages frontend and Render backend; schema changes use Flyway |
+| Batch communities | Live | Join/create, invitation codes, membership directory and batch-scoped roles |
+| CR/ACR appointments | Live API | Requires an authorised platform or department administrator |
+| Batch announcements | Live | CR/ACR or authorised administrator publishing |
+| Course-wise materials | Live | Batch courses, metadata and private Supabase Storage |
+| Save to My Notes | Live | Private references to shared resources, organised by course |
+| Batch feed and calendar | Live | Batch announcement and event records |
+| Member notifications | Live | Trigger-generated personal notifications and per-user read state |
+| Study groups | Live | Batch-scoped open/invite-only groups, posts, comments and member lists |
+| Administrator audit trail | Live | Admin-only batch change history, V9 |
+| Personal cloud files | Demo only | Personal storage and quotas remain |
+| Google Drive | Not configured | OAuth connection and authorised account linking are not configured |
+| Telegram | Not configured | Bot account linking and delivery are not configured |
+
+## Academic catalogue release under validation
+
+Pull request [#19](https://github.com/t243004-hub/CampusSphere/pull/19) adds the next academic foundation. It has a separate feature branch and is not considered live until CI, merge and Render deployment are verified.
+
+Planned in V10:
+- University and department records.
+- Department-scoped administrator assignments.
+- Academic programs and academic terms.
+- Catalogue courses, course offerings and student enrollment.
+- Official batch communities linked to an academic term.
+- Synchronization of catalogue offerings into the existing batch course/material workspace.
+- Capacity-aware enrollment and retained dropped-enrollment history.
+- Safe self-service display-name updates; student ID, department, semester and roles remain administrator-controlled.
+- Student and administrator academic catalogue screens.
+
+V10 was exercised in a transaction that was rolled back against the current database to validate PostgreSQL syntax and object compatibility. It has not been installed in production.
 
 ## Verified production security
 
-- Flyway V5 is deployed and the private Storage helper has been exercised in a rollback-only database transaction.
-- A normal active student can read an object path for a valid course, cannot upload, and cannot access a malformed path.
-- V6 creates notifications with RLS and a database trigger; only the notification recipient can view or mark their rows read. A transaction-level two-account test confirmed the recipient can see and mark the row read while the author sees zero rows.
-- V6 revokes all direct privileges on public.flyway_schema_history from anon and authenticated. The table's RLS-disabled advisory remains until a reviewed owner-only RLS policy is designed.
-- V7 revokes direct EXECUTE on the notification trigger function from public client roles; the trigger remains owned by postgres.
-- V8 adds RLS-protected study groups, group membership, discussion posts and comments. Membership is limited to active members of the group's batch.
+- V5 corrected the private Storage path helper; Storage access was tested with a normal student in a rollback-only transaction.
+- V6 creates personal notifications with RLS; a two-account transaction test confirmed only the recipient can read and mark their notification.
+- V6 revokes direct client privileges on `public.flyway_schema_history`. RLS remains disabled on that metadata table, with direct client privileges revoked.
+- V7 revokes direct client EXECUTE on the notification trigger helper.
+- V8 study groups enforce active batch membership, invite-only visibility and membership revocation. Rollback-only production tests confirmed discussion access is lost after batch departure.
+- V9 administrator audit records are readable only through an RLS policy checking batch-admin authority; anonymous and direct client write privileges are denied.
+- The V10 migration defines explicit RLS and least-privilege table grants for the new catalogue tables. This is not a production verification until deployed.
 
-## External setup and governance
+## Release blockers / governance
 
-- A trusted PLATFORM_ADMIN or matching DEPARTMENT_ADMIN must be established through the university-approved administrator onboarding process before CR/ACR appointments can be made. The application must not promote a student account automatically.
-- Supabase Auth leaked-password protection is currently disabled and should be enabled in project Auth security settings.
-- Google OAuth and Telegram bot credentials are not present. No client-side secrets will be added.
+- No university directory, department list, approved course catalogue or academic-term records have been fabricated. They must be entered by an authorised institution administrator.
+- A trusted PLATFORM_ADMIN must be established through the university-approved onboarding process before department administrators can be assigned. The application must not promote ordinary students automatically.
+- Supabase Auth leaked-password protection remains disabled and should be enabled in the project's Auth security settings.
+- Google OAuth and Telegram bot credentials are not configured. No client secrets are stored in browser code or Git.
+- Personal cloud file storage, study-group attachments, moderation tools and multi-account end-to-end accessibility testing remain additional release work.
+
+## Deployment endpoints
+
+- Frontend: https://t243004-hub.github.io/CampusSphere/
+- Backend: https://campussphere-api-tsbm.onrender.com/
+- Repository: https://github.com/t243004-hub/CampusSphere

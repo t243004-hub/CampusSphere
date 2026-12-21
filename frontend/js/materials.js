@@ -37,7 +37,11 @@
 
   function isManager() {
     var role = String(state.batch && state.batch.membershipRole || "").toUpperCase();
-    return role === "CR" || role === "ACR" || role === "ADMIN";
+    var profile = window.CampusSphereAuth && window.CampusSphereAuth.profile
+      ? window.CampusSphereAuth.profile() : null;
+    var globalRole = String(profile && profile.role || "").toUpperCase();
+    return role === "CR" || role === "ACR" || role === "ADMIN"
+      || globalRole === "PLATFORM_ADMIN" || globalRole === "DEPARTMENT_ADMIN";
   }
 
   function formatBytes(bytes) {

@@ -12,5 +12,9 @@ public record BatchCommunityResponse(
         String inviteCode,
         String membershipRole,
         int memberCount,
-        Instant createdAt
+        Instant createdAt,
+        UUID academicDepartmentId,
+        UUID academicProgramId,
+        UUID academicTermId,
+        boolean official
 ) { }

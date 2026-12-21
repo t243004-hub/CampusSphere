@@ -59,6 +59,7 @@ data.activeBatchId ||= null;
 data.batchDataLoaded = false;
 data.materials = (data.materials||[]).map(m=>({...m, communityId:m.communityId||data.batchCommunity.id, semester:m.semester||data.batchCommunity.semester, blobKey:m.blobKey||null}));
 data.selectedLibraryCourse ||= 'all';
+data.academicCatalog ||= {universities:[],departments:[],programs:[],terms:[],courses:[],offerings:[],enrollments:[],departmentId:null,termId:null,loaded:false};
 function persist(){localStorage.setItem(KEY,JSON.stringify(data))}
 // Local preview files are kept in IndexedDB (not LocalStorage) so PDFs and slides can be downloaded again.
 const FILE_DB='CampusSphereFiles', FILE_STORE='uploads';
@@ -90,7 +91,30 @@ function renderDashboard(){const openTasks=data.tasks.filter(t=>!t.done).length;
 <div class="grid stats-grid">${stat(data.courses.length,'My Courses','▱')}${stat(openTasks,'Pending Tasks','☑','blue')}${stat(data.announcements.filter(a=>a.type==='Class Test'||a.type==='Exam').length,'Tests & Exams','♙','green')}${stat(data.announcements.length,'Announcements','⚑','orange')}</div>
 <div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">My Courses</h3><button class="text-link" data-page="courses">View all →</button></div>${courseRows()}</div><div class="panel"><div class="panel-head"><h3 class="panel-title">Recent Announcements</h3><button class="text-link" data-page="feed">View feed →</button></div>${announcementRows(4)}</div></div>
 ${renderBatchDashboardShortcut()}<div class="grid dashboard-lower" style="margin-top:15px"><div class="panel"><div class="panel-head"><h3 class="panel-title">My Tasks</h3><button class="text-link" data-page="tasks">See all →</button></div>${taskRows(4)}</div><div class="panel"><div class="panel-head"><h3 class="panel-title">Academic Calendar</h3><button class="text-link" data-page="calendar">Open →</button></div><div style="display:flex;justify-content:space-between;margin:0 0 8px;font-weight:700;font-size:12px"><span>December 2026</span><span class="muted">Monthly view</span></div>${miniCalendar()}<div class="event-row"><span class="tag red">Dec 15</span><div class="row-main"><strong>CT 1 – ETE-3522</strong><span>10:00 AM</span></div></div></div><div class="panel"><div class="panel-head"><h3 class="panel-title">Connected Services</h3><button class="text-link" data-page="integrations">Manage →</button></div><div class="integration-card" style="margin-bottom:9px"><div class="integration-logo">△</div><div class="row-main"><strong>Google Drive</strong><span>Not connected</span></div><span class="tag orange">Connect</span></div><div class="integration-card"><div class="integration-logo">➤</div><div class="row-main"><strong>Telegram</strong><span>Not connected</span></div><span class="tag orange">Connect</span></div></div></div>`}
-function renderProfile(){return `${heading('My Profile','Manage your personal and academic information.')}<div class="grid two-col"><div class="panel"><div style="display:flex;align-items:center;gap:14px;margin-bottom:20px"><div class="avatar" style="width:60px;height:60px;font-size:20px">${initials(data.name)}</div><div><h2 style="margin:0 0 4px;font:700 18px 'Plus Jakarta Sans'">${esc(data.name)}</h2><span class="muted">${esc(data.studentId)} · ${esc(data.department)}</span></div></div><div class="form-grid"><div class="field"><label>Full name</label><input id="profileName" value="${esc(data.name)}"></div><div class="field"><label>Student ID</label><input value="${esc(data.studentId)}" disabled></div><div class="field"><label>Department</label><input value="${esc(data.department)}" disabled></div><div class="field"><label>Academic level</label><input value="${esc(data.semester)}" disabled></div></div><div class="form-actions"><button class="btn btn-primary" data-action="save-profile">Save profile</button></div></div><div class="panel"><h3 class="panel-title">Academic identity</h3><p class="muted small">Your department and student ID are used to determine your course access. In the live application, these details will be verified by the university or administrator.</p><div class="notice-box">Your account is authenticated. Student ID and department details are profile information and may require university verification.</div></div></div>`}
+function renderProfile(){
+ const verified=!!(data.profile&&data.profile.role);
+ return `${heading('My Profile','Manage your display name and view your academic identity.')}
+ <div class="grid two-col">
+  <div class="panel">
+   <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px">
+    <div class="avatar" style="width:60px;height:60px;font-size:20px">${initials(data.name)}</div>
+    <div><h2 style="margin:0 0 4px;font:700 18px 'Plus Jakarta Sans'">${esc(data.name)}</h2><span class="muted">${esc(data.studentId||'Student ID not provided')} · ${esc(data.department||'Department not assigned')}</span></div>
+   </div>
+   <div class="form-grid">
+    <div class="field full"><label>Full name</label><input id="profileName" maxlength="100" value="${esc(data.name)}"></div>
+    <div class="field"><label>Student ID</label><input value="${esc(data.studentId||'Not assigned')}" disabled></div>
+    <div class="field"><label>Department</label><input value="${esc(data.department||'Not assigned')}" disabled></div>
+    <div class="field"><label>Academic level</label><input value="${esc(data.semester||'Not assigned')}" disabled></div>
+    <div class="field"><label>Account role</label><input value="${esc(data.profile?.role||'STUDENT')}" disabled></div>
+   </div>
+   <div class="form-actions"><button class="btn btn-primary" data-action="save-profile">Save display name</button></div>
+  </div>
+  <div class="panel"><h3 class="panel-title">Academic identity</h3>
+   <p class="muted small">Student ID, department, semester and account permissions are assigned through authorised university administration. They cannot be changed from the student profile form.</p>
+   <div class="notice-box">${verified?'Your profile is linked to an authenticated CampusSphere account.':'This is a local demo profile. Sign in to use your verified student account.'}</div>
+  </div>
+ </div>`;
+}
 function renderNotes(){
  const liveMode=!!window.CampusSphereAuth?.isLive();
  const sharedNotes=liveMode?data.notes.filter(n=>!!n.sourceMaterialId):[];
@@ -129,8 +153,21 @@ function renderCalendar(){
  return heading('Calendar & Timetable','Your personal schedule and official course events.')+'<div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">December 2026</h3><span class="tag">Month view</span></div>'+miniCalendar()+'<div class="notice-box" style="margin-top:15px">Demo calendar preview.</div></div><div class="panel"><div class="panel-head"><h3 class="panel-title">Upcoming academic events</h3><span class="tag">'+events.length+' events</span></div>'+events.map(e=>'<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(e.course)+' · '+esc(e.date)+' · '+esc(e.start||'')+'</span></div><span class="tag">'+esc(e.type)+'</span></div>').join('')+'</div></div>';
 }
 
-function renderFiles(){return `${heading('My Files','Your private academic documents and Drive links.',`<button class="btn btn-primary" data-action="demo-upload">↑ Add file</button>`)}<div class="notice-box" style="margin-bottom:14px">Demo mode: file records can be added for preview, but actual cloud upload will be enabled after storage is connected.</div><div class="panel"><div class="panel-head"><h3 class="panel-title">Personal documents</h3><span class="tag">Private workspace</span></div>${data.files.map(f=>`<div class="material-row"><div class="bullet-icon">▤</div><div class="row-main"><strong>${esc(f.name)}</strong><span>${esc(f.size)} · Added ${esc(f.date)}</span></div><button class="action-link" data-action="delete-file" data-id="${f.id}">Remove</button></div>`).join('')||'<div class="empty-state">No personal files added in this preview.</div>'}</div>`}
-function renderCourses(){return `${heading('My Courses','Your course communities and academic workspaces.')}<div class="grid two-col">${data.courses.map(c=>`<div class="panel"><div class="panel-head"><span class="course-code">${c.code.split('-')[1]}</span><span class="tag green">Joined</span></div><h3 class="panel-title">${esc(c.code)} — ${esc(c.name)}</h3><p class="muted small">Instructor: ${esc(c.teacher)}</p><div class="panel-head" style="margin:14px 0 0"><span class="small muted">${c.members} members · CR: ${esc(c.cr)}</span><button class="btn btn-light" data-action="open-course" data-id="${c.id}">Open course →</button></div></div>`).join('')}</div>`}
+function renderFiles(){
+ if(window.CampusSphereAuth?.isLive()){
+  return heading('My Files','Personal cloud-file storage is not enabled in the live account yet.')
+   +'<div class="panel"><div class="notice-box">Your private notes and saved course materials are available now. Personal file uploads, storage quotas and personal download management are still being prepared, so this page does not accept demo-only file records in live mode.</div><button class="btn btn-light" data-page="notes">Open My Notes</button><button class="btn btn-light" data-page="batch-community">Open course materials</button></div>';
+ }
+ return `${heading('My Files','Your private academic documents and Drive links.',`<button class="btn btn-primary" data-action="demo-upload">↑ Add file</button>`)}<div class="notice-box" style="margin-bottom:14px">Demo mode: file records can be added for preview, but actual cloud upload is not connected.</div><div class="panel"><div class="panel-head"><h3 class="panel-title">Personal documents</h3><span class="tag">Private workspace</span></div>${data.files.map(f=>`<div class="material-row"><div class="bullet-icon">▤</div><div class="row-main"><strong>${esc(f.name)}</strong><span>${esc(f.size)} · Added ${esc(f.date)}</span></div><button class="action-link" data-action="delete-file" data-id="${f.id}">Remove</button></div>`).join('')||'<div class="empty-state">No personal files added in this preview.</div>'}</div>`;
+}
+function renderCourses(){
+ if(window.CampusSphereAuth?.isLive()){
+  return heading('My Courses',data.activeBatch?'Courses in '+data.activeBatch.name+'.':'Join a batch community to see your course list.')
+   +'<div class="grid two-col">'+data.courses.map(c=>'<div class="panel"><div class="panel-head"><span class="course-code">'+esc(String(c.code||'').split('-').pop())+'</span><span class="tag green">Batch course</span></div><h3 class="panel-title">'+esc(c.code)+' — '+esc(c.name)+'</h3><p class="muted small">'+esc(c.description||'No course description provided.')+'</p><div class="panel-head" style="margin:14px 0 0"><span class="small muted">'+c.members+' batch members · CR: '+esc(c.cr)+'</span><button class="btn btn-light" data-action="open-course" data-id="'+esc(c.id)+'">Open course →</button></div></div>').join('')+'</div>'
+   +(data.courses.length?'':'<div class="panel empty-state">No courses have been added to this batch yet. The appointed CR, ACR or administrator can add the course list.</div>');
+ }
+ return `${heading('My Courses','Your course communities and academic workspaces.')}<div class="grid two-col">${data.courses.map(c=>`<div class="panel"><div class="panel-head"><span class="course-code">${c.code.split('-')[1]}</span><span class="tag green">Joined</span></div><h3 class="panel-title">${esc(c.code)} — ${esc(c.name)}</h3><p class="muted small">Instructor: ${esc(c.teacher)}</p><div class="panel-head" style="margin:14px 0 0"><span class="small muted">${c.members} members · CR: ${esc(c.cr)}</span><button class="btn btn-light" data-action="open-course" data-id="${c.id}">Open course →</button></div></div>`).join('')}</div>`;
+}
 function renderGroups(){
  if(window.CampusSphereAuth?.isLive()){
   const groups=data.groups||[];
@@ -190,7 +227,19 @@ async function refreshLiveBatchData(preferredBatchId){
    id:a.id,title:a.title,course:data.activeBatch?.name||'Batch Community',type:a.announcementType,
    date:a.eventDate,start:a.startTime||'',end:a.endTime||'',details:a.details,syllabus:a.syllabus
   }));
-  if(window.CampusSphereMaterials) await window.CampusSphereMaterials.refresh(data.activeBatch);
+  if(data.activeBatch){
+   const batchCourses=await window.CampusSphereAuth.listBatchCourses(data.activeBatch.id);
+   const representatives=data.batchMembers.filter(m=>m.membershipRole==='CR').map(m=>m.fullName);
+   data.courses=(Array.isArray(batchCourses)?batchCourses:[]).map(course=>({
+    id:course.id,code:course.courseCode,name:course.courseName,
+    teacher:course.instructorName||'',members:data.activeBatch.memberCount||0,
+    cr:representatives[0]||'Not appointed',description:course.description||''
+   }));
+   if(window.CampusSphereMaterials) await window.CampusSphereMaterials.refresh(data.activeBatch);
+  }else{
+   data.courses=[];
+   if(window.CampusSphereMaterials) await window.CampusSphereMaterials.refresh(null);
+  }
   data.batchDataLoaded=true;
   persist();
   updateRoleUI();
@@ -392,7 +441,137 @@ function renderSettings(){
  return heading('Settings','Manage your CampusSphere preferences.')+'<div class="panel"><div class="settings-row"><div><strong>Appearance</strong><div class="small muted">Switch between light and dark mode.</div></div><button class="btn btn-light" id="settingsTheme">Toggle theme</button></div><div class="settings-row"><div><strong>Demo data</strong><div class="small muted">Reset notes, tasks and announcements to the original sample state.</div></div><button class="btn btn-outline" data-action="reset-demo">Reset demo</button></div><div class="settings-row"><div><strong>Data mode</strong><div class="small muted">This preview saves records in this browser and uploaded sample files in IndexedDB.</div></div><span class="tag orange">Local demo</span></div><div class="settings-row"><div><strong>Privacy</strong><div class="small muted">Do not enter real passwords or private student information in this preview.</div></div><span class="tag green">Demo safe-use</span></div></div>';
 }
 
-function renderPage(page){const map={dashboard:renderDashboard,profile:renderProfile,notes:renderNotes,tasks:renderTasks,calendar:renderCalendar,files:renderFiles,courses:renderCourses,groups:renderGroups,'batch-community':renderBatchCommunity,feed:renderFeed,library:()=>renderLibrary(),questions:renderQuestions,cr:renderCR,'cr-announcement':renderCRAnnouncement,admin:renderAdmin,notifications:renderNotifications,integrations:renderIntegrations,settings:renderSettings};const fn=map[page];if(fn)document.getElementById(`page-${page}`).innerHTML=fn();updateRoleUI()}
+
+function academicCanManage(){
+ const role=String(data.profile?.role||'').toUpperCase();
+ return role==='PLATFORM_ADMIN'||role==='DEPARTMENT_ADMIN';
+}
+function academicIsPlatformAdmin(){
+ return String(data.profile?.role||'').toUpperCase()==='PLATFORM_ADMIN';
+}
+function academicDepartmentName(id){
+ const item=(data.academicCatalog?.departments||[]).find(x=>String(x.id)===String(id));
+ return item?item.name+' ('+item.code+')':'Selected department';
+}
+function renderAcademicCatalogue(){
+ const a=data.academicCatalog||{universities:[],departments:[],programs:[],terms:[],courses:[],offerings:[],enrollments:[]};
+ if(!window.CampusSphereAuth?.isLive()){
+  return heading('Academic Catalogue','The institutional catalogue is available after signing in to a live CampusSphere account.')
+   +'<div class="panel"><div class="notice-box">This section uses verified university, department, term and course records. Demo-only sample courses are not inserted into the official catalogue.</div></div>';
+ }
+ const canManage=academicCanManage(), platform=academicIsPlatformAdmin();
+ const currentDept=a.departments.find(d=>String(d.id)===String(a.departmentId));
+ const universityRows=(a.universities||[]).map(u=>'<div class="course-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(u.name)+'</strong><span>'+esc(u.slug)+' · '+esc(u.countryCode||'')+'</span></div><span class="tag">'+(u.isActive?'Active':'Inactive')+'</span></div>').join('');
+ const departmentRows=(a.departments||[]).map(d=>'<div class="course-row"><div class="bullet-icon">▤</div><div class="row-main"><strong>'+esc(d.name)+'</strong><span>'+esc(d.code)+' · '+esc(d.universityName||'University')+'</span></div><span class="tag">'+(d.isActive?'Active':'Inactive')+'</span></div>').join('');
+ const deptOptions=(a.departments||[]).map(d=>'<option value="'+esc(d.id)+'" '+(String(d.id)===String(a.departmentId)?'selected':'')+'>'+esc(d.name)+' · '+esc(d.code)+'</option>').join('');
+ const termOptions=(a.terms||[]).map(t=>'<option value="'+esc(t.id)+'" '+(String(t.id)===String(a.termId)?'selected':'')+'>'+esc(t.termName)+' · '+esc(t.academicYear)+'</option>').join('');
+ const programRows=(a.programs||[]).map(x=>'<div class="course-row"><div class="bullet-icon">▱</div><div class="row-main"><strong>'+esc(x.name)+'</strong><span>'+esc(x.code)+' · '+esc(x.degreeLevel)+' · '+esc(x.durationSemesters||'')+' semesters</span></div></div>').join('');
+ const termRows=(a.terms||[]).map(x=>'<div class="course-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(x.termName)+' · '+esc(x.academicYear)+'</strong><span>'+esc(x.status)+' · '+esc(x.startsOn||'Date not set')+' to '+esc(x.endsOn||'Date not set')+'</span></div></div>').join('');
+ const courseRows=(a.courses||[]).map(x=>'<div class="course-row"><div class="course-code">'+esc(String(x.code||'').slice(-4))+'</div><div class="row-main"><strong>'+esc(x.code)+' · '+esc(x.title)+'</strong><span>'+esc(x.credits)+' credits</span></div></div>').join('');
+ const enrollments=(a.enrollments||[]).map(x=>'<div class="course-row"><div class="bullet-icon">✓</div><div class="row-main"><strong>'+esc(x.courseCode)+' · '+esc(x.courseTitle)+'</strong><span>'+esc(x.termName)+' · '+esc(x.academicYear)+' · Section '+esc(x.sectionCode)+'</span></div><span class="tag green">Enrolled</span><button class="action-link" data-action="drop-academic-enrollment" data-id="'+esc(x.courseOfferingId)+'">Drop</button></div>').join('');
+ const offers=(a.offerings||[]).map(x=>{
+  const enrolled=(a.enrollments||[]).some(e=>String(e.courseOfferingId)===String(x.id));
+  const matchingBatch=data.activeBatch&&data.activeBatch.official&&String(data.activeBatch.academicTermId)===String(x.academicTermId);
+  const action=matchingBatch?(enrolled?'<span class="tag green">Enrolled</span>':'<button class="btn btn-primary" data-action="enroll-academic-offering" data-id="'+esc(x.id)+'">Enroll</button>'):'';
+  return '<div class="course-row"><div class="bullet-icon">▱</div><div class="row-main"><strong>'+esc(x.courseCode)+' · '+esc(x.courseTitle)+'</strong><span>Section '+esc(x.sectionCode)+' · '+esc(x.instructorName||'Instructor not set')+' · '+esc(x.capacity||'No capacity limit')+'</span></div>'+action+'</div>';
+ }).join('');
+ const adminRows=(a.departmentAdmins||[]).map(x=>'<div class="course-row"><div class="avatar">'+initials(x.fullName)+'</div><div class="row-main"><strong>'+esc(x.fullName)+'</strong><span>'+esc(x.email)+'</span></div><button class="action-link" data-action="revoke-department-admin" data-id="'+esc(x.userId)+'">Revoke</button></div>').join('');
+ const platformActions=platform?'<button class="btn btn-outline" data-action="add-academic-university">＋ Add university</button><button class="btn btn-outline" data-action="add-academic-department">＋ Add department</button>':'';
+ const deptActions=canManage?'<button class="btn btn-outline" data-action="add-academic-program">＋ Add program</button><button class="btn btn-outline" data-action="add-academic-term">＋ Add term</button><button class="btn btn-outline" data-action="add-academic-course">＋ Add course</button><button class="btn btn-outline" data-action="add-academic-offering">＋ Add course offering</button><button class="btn btn-primary" data-action="create-official-community">＋ Create official batch</button>':'';
+ const adminBox=platform&&currentDept?'<div class="panel"><div class="panel-head"><h3 class="panel-title">Department administrators</h3><button class="btn btn-light" data-action="assign-department-admin">＋ Assign administrator</button></div>'+(adminRows||'<div class="empty-state">No department administrators assigned.</div>')+'</div>':'';
+ return heading('Academic Catalogue','Official university structure, academic terms, course offerings and student enrollment.','<button class="btn btn-light" data-action="refresh-academic-catalogue">Refresh</button>')
+  +'<div class="grid stats-grid">'+stat((a.universities||[]).length,'Universities','▦')+stat((a.departments||[]).length,'Departments','▤','blue')+stat((a.courses||[]).length,'Courses in selected department','▱','green')+stat((a.enrollments||[]).length,'My active enrollments','✓','orange')+'</div>'
+  +'<div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">Universities</h3><span class="tag">'+(a.universities||[]).length+'</span></div>'+(universityRows||'<div class="empty-state">No university records have been configured yet.</div>')+'</div>'
+  +'<div class="panel"><div class="panel-head"><h3 class="panel-title">Departments</h3><span class="tag">'+(a.departments||[]).length+'</span></div>'+(departmentRows||'<div class="empty-state">No department records have been configured yet.</div>')+'</div></div>'
+  +'<div class="panel" style="margin-top:15px"><div class="panel-head"><h3 class="panel-title">Department workspace</h3><span class="small muted">'+(currentDept?esc(currentDept.universityName||''): 'Select a department')+'</span></div>'
+  +(deptOptions?'<div class="field" style="max-width:480px"><label>Department</label><select id="academicDepartmentSelect">'+deptOptions+'</select></div>':'<div class="empty-state">The catalogue has no departments yet. An authorised platform administrator can create the university and department structure.</div>')
+  +(currentDept?'<div class="toolbar" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">'+platformActions+deptActions+'</div>':'')+'</div>'
+  +(currentDept?'<div class="grid two-col" style="margin-top:15px"><div class="panel"><h3 class="panel-title">Programs</h3>'+(programRows||'<div class="empty-state">No programs configured.</div>')+'</div><div class="panel"><h3 class="panel-title">Academic terms</h3>'+(termRows||'<div class="empty-state">No academic terms configured.</div>')+'</div></div>':'')
+  +(currentDept?'<div class="grid two-col" style="margin-top:15px"><div class="panel"><h3 class="panel-title">Catalogue courses</h3>'+(courseRows||'<div class="empty-state">No courses configured.</div>')+'</div><div class="panel"><h3 class="panel-title">Course offerings</h3>'+(termOptions?'<div class="field"><label>Academic term</label><select id="academicTermSelect">'+termOptions+'</select></div>':'')+(offers||'<div class="empty-state">No offerings for this term.</div>')+'</div></div>':'')
+  +(currentDept?adminBox:'')
+  +'<div class="panel" style="margin-top:15px"><div class="panel-head"><h3 class="panel-title">My course enrollments</h3><span class="tag">'+(a.enrollments||[]).length+'</span></div>'+(enrollments||'<div class="empty-state">You have no active catalogue enrollments.</div>')+'</div>';
+}
+async function loadAcademicCatalogue(departmentId,termId){
+ const a=data.academicCatalog||(data.academicCatalog={universities:[],departments:[],programs:[],terms:[],courses:[],offerings:[],enrollments:[],departmentId:null,termId:null,loaded:false});
+ try{
+  const [universities,departments,enrollments]=await Promise.all([
+   window.CampusSphereAuth.listAcademicUniversities(),
+   window.CampusSphereAuth.listAcademicDepartments(),
+   window.CampusSphereAuth.listMyAcademicEnrollments()
+  ]);
+  a.universities=Array.isArray(universities)?universities:[];
+  a.departments=Array.isArray(departments)?departments:[];
+  a.enrollments=Array.isArray(enrollments)?enrollments:[];
+  const selected=a.departments.find(d=>String(d.id)===String(departmentId||a.departmentId))||a.departments[0]||null;
+  a.departmentId=selected?selected.id:null;
+  a.programs=[];a.terms=[];a.courses=[];a.offerings=[];a.departmentAdmins=[];
+  if(selected){
+   const [programs,terms,courses]=await Promise.all([
+    window.CampusSphereAuth.listAcademicPrograms(selected.id),
+    window.CampusSphereAuth.listAcademicTerms(selected.id),
+    window.CampusSphereAuth.listAcademicCourses(selected.id)
+   ]);
+   a.programs=Array.isArray(programs)?programs:[];
+   a.terms=Array.isArray(terms)?terms:[];
+   a.courses=Array.isArray(courses)?courses:[];
+   const term=a.terms.find(t=>String(t.id)===String(termId||a.termId))||a.terms[0]||null;
+   a.termId=term?term.id:null;
+   if(term){
+    const offerings=await window.CampusSphereAuth.listAcademicOfferings(term.id);
+    a.offerings=Array.isArray(offerings)?offerings:[];
+   }
+   if(academicIsPlatformAdmin()){
+    const admins=await window.CampusSphereAuth.listDepartmentAdministrators(selected.id);
+    a.departmentAdmins=Array.isArray(admins)?admins:[];
+   }
+  }else{a.termId=null}
+  a.loaded=true;
+  const page=document.getElementById('page-academic-catalogue');
+  if(page&&page.classList.contains('active'))page.innerHTML=renderAcademicCatalogue();
+  updateRoleUI();
+ }catch(err){
+  a.loaded=true;
+  toast('Academic catalogue could not be loaded: '+err.message);
+ }
+}
+function showAcademicUniversityModal(){
+ modal('<div class="modal-head"><h2>Add university</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="form-grid"><div class="field full"><label>University name</label><input id="academicName" maxlength="180" placeholder="Official university name"></div><div class="field"><label>URL slug</label><input id="academicSlug" maxlength="90" placeholder="university-name"></div><div class="field"><label>Country code</label><input id="academicCountry" maxlength="2" value="BD"></div></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-university">Save university</button></div>');
+}
+function showAcademicDepartmentModal(){
+ const a=data.academicCatalog;
+ if(!a.universities.length)return toast('Add a university first.');
+ modal('<div class="modal-head"><h2>Add department</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="form-grid"><div class="field full"><label>University</label><select id="academicUniversityId">'+a.universities.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.name)+'</option>').join('')+'</select></div><div class="field"><label>Department code</label><input id="academicCode" maxlength="30" placeholder="ETE"></div><div class="field"><label>Department name</label><input id="academicTitle" maxlength="180" placeholder="Electronic and Telecommunication Engineering"></div><div class="field full"><label>Description</label><textarea id="academicDescription"></textarea></div></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-department">Save department</button></div>');
+}
+function showAcademicProgramModal(){
+ const a=data.academicCatalog;
+ modal('<div class="modal-head"><h2>Add academic program</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="form-grid"><div class="field"><label>Program code</label><input id="academicCode" maxlength="40" placeholder="BSc-ETE"></div><div class="field"><label>Program name</label><input id="academicTitle" maxlength="180" placeholder="B.Sc. in ETE"></div><div class="field"><label>Degree level</label><select id="academicDegree"><option>UNDERGRADUATE</option><option>POSTGRADUATE</option><option>DIPLOMA</option><option>DOCTORAL</option><option>OTHER</option></select></div><div class="field"><label>Duration (semesters)</label><input id="academicDuration" type="number" min="1" max="24" value="8"></div></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-program">Save program</button></div>');
+}
+function showAcademicTermModal(){
+ const a=data.academicCatalog;
+ modal('<div class="modal-head"><h2>Add academic term</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="form-grid"><div class="field"><label>Program</label><select id="academicProgramId"><option value="">No program link</option>'+a.programs.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('')+'</select></div><div class="field"><label>Academic year</label><input id="academicYear" maxlength="20" placeholder="2026-2027"></div><div class="field"><label>Term name</label><input id="academicTermName" maxlength="80" placeholder="5th Semester"></div><div class="field"><label>Semester number</label><input id="academicSemesterNumber" type="number" min="1" max="16"></div><div class="field"><label>Start date</label><input id="academicStartsOn" type="date"></div><div class="field"><label>End date</label><input id="academicEndsOn" type="date"></div><div class="field"><label>Status</label><select id="academicTermStatus"><option>PLANNED</option><option>ACTIVE</option><option>COMPLETED</option><option>CANCELLED</option></select></div></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-term">Save term</button></div>');
+}
+function showAcademicCourseModal(){
+ modal('<div class="modal-head"><h2>Add catalogue course</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="form-grid"><div class="field"><label>Course code</label><input id="academicCode" maxlength="40" placeholder="ETE-3521"></div><div class="field"><label>Course title</label><input id="academicTitle" maxlength="180"></div><div class="field"><label>Credits</label><input id="academicCredits" type="number" min="0" max="30" step="0.5" value="3"></div><div class="field full"><label>Description</label><textarea id="academicDescription"></textarea></div></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-course">Save course</button></div>');
+}
+function showAcademicOfferingModal(){
+ const a=data.academicCatalog;
+ if(!a.terms.length||!a.courses.length)return toast('Create at least one academic term and one course first.');
+ modal('<div class="modal-head"><h2>Create course offering</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="form-grid"><div class="field full"><label>Academic term</label><select id="academicOfferingTerm">'+a.terms.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.termName)+' · '+esc(x.academicYear)+'</option>').join('')+'</select></div><div class="field full"><label>Course</label><select id="academicOfferingCourse">'+a.courses.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.code)+' · '+esc(x.title)+'</option>').join('')+'</select></div><div class="field"><label>Section</label><input id="academicSection" maxlength="30" value="A"></div><div class="field"><label>Instructor</label><input id="academicInstructor" maxlength="160"></div><div class="field"><label>Capacity (optional)</label><input id="academicCapacity" type="number" min="1" max="1000"></div></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-offering">Save offering</button></div>');
+}
+function showOfficialCommunityModal(){
+ const a=data.academicCatalog;
+ if(!a.termId)return toast('Create or select an academic term first.');
+ modal('<div class="modal-head"><h2>Create official batch community</h2><button class="close-btn" onclick="closeModal()">×</button></div><p class="muted small">This creates one official batch community linked to the selected term. Students can join using the generated invite code.</p><div class="form-grid"><div class="field full"><label>Community name</label><input id="academicCommunityName" maxlength="160" placeholder="'+esc(academicDepartmentName(a.departmentId)+' · '+(a.terms.find(t=>String(t.id)===String(a.termId))?.termName||'Semester'))+'"></div><div class="field full"><label>Description</label><textarea id="academicCommunityDescription"></textarea></div></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-official-community">Create official community</button></div>');
+}
+function showDepartmentAdminModal(){
+ modal('<div class="modal-head"><h2>Assign department administrator</h2><button class="close-btn" onclick="closeModal()">×</button></div><p class="muted small">Enter the UUID of an existing verified student account. Only platform administrators can make this assignment.</p><div class="field"><label>Account user ID</label><input id="academicAdminUserId" maxlength="36" placeholder="UUID"></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-department-admin">Assign administrator</button></div>');
+}
+function renderPage(page){
+ const map={dashboard:renderDashboard,profile:renderProfile,notes:renderNotes,tasks:renderTasks,calendar:renderCalendar,files:renderFiles,courses:renderCourses,groups:renderGroups,'batch-community':renderBatchCommunity,feed:renderFeed,library:()=>renderLibrary(),questions:renderQuestions,cr:renderCR,'cr-announcement':renderCRAnnouncement,admin:renderAdmin,'academic-catalogue':renderAcademicCatalogue,notifications:renderNotifications,integrations:renderIntegrations,settings:renderSettings};
+ const fn=map[page];if(fn)document.getElementById(`page-${page}`).innerHTML=fn();
+ updateRoleUI();
+ if(page==='academic-catalogue'&&window.CampusSphereAuth?.isLive()&&!data.academicCatalog.loaded)loadAcademicCatalogue();
+}
 function updateRoleUI(){
  const batchRole=activeBatchRole();
  document.getElementById('topName').textContent=data.name;
@@ -422,6 +601,14 @@ document.addEventListener('change',async function(event){
   try{await refreshLiveBatchData(event.target.value);renderPage('batch-community')}
   catch(err){toast(err.message)}
  }
+ if(event.target&&event.target.id==='academicDepartmentSelect'&&window.CampusSphereAuth?.isLive()){
+  data.academicCatalog.loaded=false;
+  await loadAcademicCatalogue(event.target.value,null);
+ }
+ if(event.target&&event.target.id==='academicTermSelect'&&window.CampusSphereAuth?.isLive()){
+  data.academicCatalog.loaded=false;
+  await loadAcademicCatalogue(data.academicCatalog.departmentId,event.target.value);
+ }
 });
 
 document.addEventListener('click',async e=>{
@@ -447,7 +634,103 @@ document.addEventListener('click',async e=>{
  if(act==='copy-batch-code'){const code=action.dataset.code||'';if(code&&navigator.clipboard?.writeText){navigator.clipboard.writeText(code).then(()=>toast('Invite code copied.')).catch(()=>toast('Invite code: '+code))}else toast('Invite code: '+code)}
  if(act==='submit-batch-announcement')publishBatchAnnouncement();
  if(act==='delete-task'){if(window.CampusSphereAuth?.isLive()){try{await window.CampusSphereAuth.deleteTask(id)}catch(err){return toast(err.message)}}data.tasks=data.tasks.filter(t=>String(t.id)!==String(id));persist();renderPage('tasks');toast('Task deleted.')}
- if(act==='save-profile'){const v=getVal('profileName');if(v)data.name=v;persist();updateRoleUI();renderPage('profile');toast('Profile updated.')}
+ 
+ if(act==='refresh-academic-catalogue'){data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId,data.academicCatalog.termId)}
+ if(act==='add-academic-university')showAcademicUniversityModal();
+ if(act==='add-academic-department')showAcademicDepartmentModal();
+ if(act==='add-academic-program')showAcademicProgramModal();
+ if(act==='add-academic-term')showAcademicTermModal();
+ if(act==='add-academic-course')showAcademicCourseModal();
+ if(act==='add-academic-offering')showAcademicOfferingModal();
+ if(act==='create-official-community')showOfficialCommunityModal();
+ if(act==='assign-department-admin')showDepartmentAdminModal();
+ if(act==='academic-save-university'){
+  const name=getVal('academicName'),slug=getVal('academicSlug');
+  if(!name||!slug)return toast('Enter the university name and URL slug.');
+  try{await window.CampusSphereAuth.createAcademicUniversity({name:name,slug:slug,countryCode:getVal('academicCountry')||'BD'});closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue();toast('University added.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='academic-save-department'){
+  const name=getVal('academicTitle'),code=getVal('academicCode'),universityId=getVal('academicUniversityId');
+  if(!name||!code)return toast('Enter the department name and code.');
+  try{await window.CampusSphereAuth.createAcademicDepartment({universityId:universityId,name:name,code:code,description:getVal('academicDescription')});closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue();toast('Department added.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='academic-save-program'){
+  const name=getVal('academicTitle'),code=getVal('academicCode');
+  if(!name||!code||!data.academicCatalog.departmentId)return toast('Enter the program details.');
+  try{await window.CampusSphereAuth.createAcademicProgram({departmentId:data.academicCatalog.departmentId,name:name,code:code,degreeLevel:getVal('academicDegree'),durationSemesters:Number(getVal('academicDuration'))||null});closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId);toast('Academic program added.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='academic-save-term'){
+  const year=getVal('academicYear'),term=getVal('academicTermName');
+  if(!year||!term||!data.academicCatalog.departmentId)return toast('Enter the academic year and term name.');
+  try{await window.CampusSphereAuth.createAcademicTerm({
+   departmentId:data.academicCatalog.departmentId,programId:getVal('academicProgramId')||null,
+   academicYear:year,termName:term,semesterNumber:Number(getVal('academicSemesterNumber'))||null,
+   startsOn:getVal('academicStartsOn')||null,endsOn:getVal('academicEndsOn')||null,status:getVal('academicTermStatus')
+  });closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId);toast('Academic term added.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='academic-save-course'){
+  const title=getVal('academicTitle'),code=getVal('academicCode');
+  if(!title||!code||!data.academicCatalog.departmentId)return toast('Enter the course code and title.');
+  try{await window.CampusSphereAuth.createAcademicCourse({
+   departmentId:data.academicCatalog.departmentId,code:code,title:title,
+   credits:Number(getVal('academicCredits'))||0,description:getVal('academicDescription')
+  });closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId);toast('Course added to the catalogue.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='academic-save-offering'){
+  const courseId=getVal('academicOfferingCourse'),termId=getVal('academicOfferingTerm');
+  if(!courseId||!termId)return toast('Select a course and academic term.');
+  try{await window.CampusSphereAuth.createAcademicOffering({
+   academicTermId:termId,courseId:courseId,sectionCode:getVal('academicSection')||'A',
+   instructorName:getVal('academicInstructor'),capacity:Number(getVal('academicCapacity'))||null
+  });closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId,termId);toast('Course offering created and linked to the official batch when available.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='academic-save-official-community'){
+  const name=getVal('academicCommunityName');
+  if(!name||!data.academicCatalog.termId)return toast('Enter a community name.');
+  try{
+   const batch=await window.CampusSphereAuth.createOfficialBatchCommunity(data.academicCatalog.termId,{name:name,description:getVal('academicCommunityDescription')});
+   await refreshLiveBatchData(batch.id);
+   closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId,data.academicCatalog.termId);
+   toast('Official batch community created. Invite code: '+batch.inviteCode);
+  }catch(err){toast(err.message)}
+ }
+ if(act==='academic-save-department-admin'){
+  const userId=getVal('academicAdminUserId');
+  if(!userId||!data.academicCatalog.departmentId)return toast('Enter an account user ID.');
+  try{await window.CampusSphereAuth.assignDepartmentAdministrator(data.academicCatalog.departmentId,userId);closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId);toast('Department administrator assigned.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='revoke-department-admin'){
+  if(!confirm('Revoke this department administrator assignment?'))return;
+  try{await window.CampusSphereAuth.revokeDepartmentAdministrator(data.academicCatalog.departmentId,id);data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId);toast('Department administrator assignment revoked.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='enroll-academic-offering'){
+  if(!data.activeBatch||!data.activeBatch.official)return toast('Join the matching official batch community before enrolling.');
+  try{await window.CampusSphereAuth.enrollAcademicCourse(id,data.activeBatch.id);data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId,data.academicCatalog.termId);toast('Course enrollment saved.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='drop-academic-enrollment'){
+  if(!confirm('Drop this course enrollment?'))return;
+  try{await window.CampusSphereAuth.dropAcademicCourse(id);data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId,data.academicCatalog.termId);toast('Course enrollment dropped.')}
+  catch(err){toast(err.message)}
+ }
+if(act==='save-profile'){
+  const v=getVal('profileName');
+  if(!v)return toast('Enter your display name.');
+  if(window.CampusSphereAuth?.isLive()){
+   try{data.profile=await window.CampusSphereAuth.updateProfile({fullName:v});data.name=data.profile.fullName}
+   catch(err){return toast(err.message)}
+  }else data.name=v;
+  persist();updateRoleUI();renderPage('profile');
+  toast(window.CampusSphereAuth?.isLive()?'Your profile name was saved.':'Demo profile updated.');
+ }
  if(act==='reset-announcement')resetAnnouncement();
  if(act==='preview-announcement'){updateAnnouncementPreview();toast('Announcement preview refreshed.')}
  if(act==='demo-upload')modal(`<div class="modal-head"><h2>Add a demo file record</h2><button class="close-btn" onclick="closeModal()">×</button></div><p class="muted small">This records a sample file name only. No file is transferred to cloud storage in this preview.</p><div class="field"><label>File name</label><input id="demoFileName" placeholder="e.g. Lab_Report.pdf"></div><div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="addDemoFile()">Add record</button></div>`);
@@ -643,6 +926,7 @@ async function deleteStudyGroup(groupId){
 
 window.addEventListener('campussphere:authenticated',async function(event){
  const profile=event.detail&&event.detail.profile;if(!profile)return;
+ data.profile=profile;
  data.name=profile.fullName||data.name;data.studentId=profile.studentId||data.studentId;data.department=profile.department||data.department;data.semester=profile.semester||data.semester;
  const role=String(profile.role||'STUDENT').toUpperCase();data.role=(role==='PLATFORM_ADMIN'||role==='DEPARTMENT_ADMIN')?'admin':'student';
  if(window.CampusSphereAuth?.isLive()){

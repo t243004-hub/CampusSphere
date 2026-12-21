@@ -15,8 +15,6 @@ import com.campussphere.model.BatchCommunityRequest;
 import com.campussphere.model.BatchCommunityResponse;
 import com.campussphere.model.BatchMemberResponse;
 import com.campussphere.model.JoinBatchRequest;
-import com.campussphere.model.StudentProfile;
-import com.campussphere.repository.StudentProfileRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -33,13 +31,10 @@ public class BatchCommunityService {
 
     private final JdbcTemplate jdbc;
     private final RlsContext rlsContext;
-    private final StudentProfileRepository profiles;
 
-    public BatchCommunityService(JdbcTemplate jdbc, RlsContext rlsContext,
-                                 StudentProfileRepository profiles) {
+    public BatchCommunityService(JdbcTemplate jdbc, RlsContext rlsContext) {
         this.jdbc = jdbc;
         this.rlsContext = rlsContext;
-        this.profiles = profiles;
     }
 
     private static final RowMapper<BatchCommunityResponse> COMMUNITY_MAPPER = (rs, rowNum) ->
@@ -52,7 +47,11 @@ public class BatchCommunityService {
                     rs.getString("invite_code"),
                     rs.getString("membership_role"),
                     rs.getInt("member_count"),
-                    rs.getTimestamp("created_at").toInstant()
+                    rs.getTimestamp("created_at").toInstant(),
+                    rs.getObject("academic_department_id", UUID.class),
+                    rs.getObject("academic_program_id", UUID.class),
+                    rs.getObject("academic_term_id", UUID.class),
+                    rs.getBoolean("is_official")
             );
 
     private static final RowMapper<BatchMemberResponse> MEMBER_MAPPER = (rs, rowNum) ->
@@ -94,7 +93,9 @@ public class BatchCommunityService {
                            CASE WHEN app_private.is_batch_admin(bc.id) THEN 'ADMIN' ELSE 'STUDENT' END
                        ) AS membership_role,
                        COUNT(members.id)::int AS member_count,
-                       bc.created_at
+                       bc.created_at,
+                       bc.academic_department_id, bc.academic_program_id,
+                       bc.academic_term_id, bc.is_official
                 FROM public.batch_communities bc
                 LEFT JOIN public.batch_memberships mine
                        ON mine.batch_id = bc.id AND mine.user_id = ? AND mine.status = 'ACTIVE'
@@ -215,9 +216,7 @@ public class BatchCommunityService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Role must be STUDENT, CR or ACR.");
         }
 
-        StudentProfile actor = profiles.findById(actorId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Student profile not found."));
-        requireBatchAdmin(actor, batchId);
+        requireBatchAdmin(batchId);
 
         Integer targetExists = jdbc.queryForObject("""
                 SELECT count(*) FROM public.batch_memberships
@@ -321,7 +320,9 @@ public class BatchCommunityService {
                        bc.invite_code, mine.membership_role,
                        (SELECT count(*)::int FROM public.batch_memberships members
                         WHERE members.batch_id = bc.id AND members.status = 'ACTIVE') AS member_count,
-                       bc.created_at
+                       bc.created_at,
+                       bc.academic_department_id, bc.academic_program_id,
+                       bc.academic_term_id, bc.is_official
                 FROM public.batch_communities bc
                 JOIN public.batch_memberships mine
                   ON mine.batch_id = bc.id AND mine.user_id = ? AND mine.status = 'ACTIVE'
@@ -329,18 +330,16 @@ public class BatchCommunityService {
                 """, rs -> rs.next() ? COMMUNITY_MAPPER.mapRow(rs, 0) : null, userId, batchId);
     }
 
-    private void requireBatchAdmin(StudentProfile actor, UUID batchId) {
-        String role = actor.getRole();
-        if ("PLATFORM_ADMIN".equals(role)) return;
-
-        if ("DEPARTMENT_ADMIN".equals(role)) {
-            String department = jdbc.query("""
-                    SELECT department FROM public.batch_communities WHERE id = ?
-                    """, rs -> rs.next() ? rs.getString("department") : null, batchId);
-            if (department != null && department.equalsIgnoreCase(actor.getDepartment())) return;
+    private void requireBatchAdmin(UUID batchId) {
+        Boolean allowed = jdbc.queryForObject(
+                "SELECT app_private.is_batch_admin(?)",
+                Boolean.class,
+                batchId
+        );
+        if (!Boolean.TRUE.equals(allowed)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only an authorized platform or department administrator can appoint CR/ACR roles.");
         }
-        throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                "Only a platform or matching department administrator can appoint CR/ACR roles.");
     }
 
     private UUID authenticatedUser(Jwt jwt) {
