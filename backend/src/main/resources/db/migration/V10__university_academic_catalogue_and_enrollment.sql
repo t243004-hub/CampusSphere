@@ -361,6 +361,17 @@ USING (
     )
 );
 
+REVOKE ALL ON TABLE
+    public.academic_universities,
+    public.academic_departments,
+    public.academic_department_admins,
+    public.academic_programs,
+    public.academic_terms,
+    public.academic_courses,
+    public.academic_course_offerings,
+    public.academic_course_enrollments
+FROM PUBLIC, anon, authenticated;
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.academic_universities TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.academic_departments TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.academic_department_admins TO authenticated;
@@ -385,11 +396,11 @@ CREATE OR REPLACE FUNCTION app_private.assign_academic_department_admin(
     p_department_id uuid,
     p_user_id uuid
 )
-RETURNS void
+RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $
 BEGIN
     IF (SELECT auth.uid()) IS NULL OR NOT app_private.is_academic_platform_admin() THEN
         RAISE EXCEPTION 'Only a platform administrator can assign department administrators'
@@ -421,14 +432,15 @@ BEGIN
     VALUES (p_department_id, p_user_id, (SELECT auth.uid()), true)
     ON CONFLICT (department_id, user_id)
     DO UPDATE SET assigned_by = EXCLUDED.assigned_by, is_active = true;
+    RETURN true;
 END;
-$$;
+$;
 
 CREATE OR REPLACE FUNCTION app_private.revoke_academic_department_admin(
     p_department_id uuid,
     p_user_id uuid
 )
-RETURNS void
+RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
@@ -450,8 +462,9 @@ BEGIN
            SELECT 1 FROM public.academic_department_admins
            WHERE user_id = p_user_id AND is_active = true
        );
+    RETURN true;
 END;
-$$;
+$;
 
 REVOKE ALL ON FUNCTION app_private.assign_academic_department_admin(uuid, uuid)
     FROM PUBLIC, anon, authenticated;
@@ -479,6 +492,7 @@ DECLARE
     offering_term uuid;
     offering_capacity integer;
     current_count integer;
+    existing_status varchar(20);
     enrollment_id uuid;
 BEGIN
     IF actor_id IS NULL THEN
@@ -513,13 +527,13 @@ BEGIN
             USING ERRCODE = '23514';
     END IF;
 
-    SELECT id, status INTO enrollment_id, current_count
+    SELECT id, status INTO enrollment_id, existing_status
       FROM public.academic_course_enrollments
      WHERE course_offering_id = p_course_offering_id AND user_id = actor_id
      FOR UPDATE;
 
     IF enrollment_id IS NOT NULL THEN
-        IF current_count::text = 'ACTIVE' THEN
+        IF existing_status = 'ACTIVE' THEN
             RETURN enrollment_id;
         END IF;
         UPDATE public.academic_course_enrollments
@@ -550,7 +564,7 @@ $$;
 CREATE OR REPLACE FUNCTION app_private.drop_academic_course(
     p_course_offering_id uuid
 )
-RETURNS void
+RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
@@ -564,8 +578,9 @@ BEGIN
     DELETE FROM public.academic_course_enrollments
      WHERE course_offering_id = p_course_offering_id
        AND user_id = (SELECT auth.uid());
+    RETURN true;
 END;
-$$;
+$;
 
 REVOKE ALL ON FUNCTION app_private.enroll_academic_course(uuid, uuid)
     FROM PUBLIC, anon, authenticated;
