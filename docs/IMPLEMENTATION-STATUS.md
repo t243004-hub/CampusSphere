@@ -52,6 +52,7 @@ V10 was exercised in a transaction that was rolled back against the current data
 
 ## Release blockers / governance
 
+- Student ID, department and semester values supplied during sign-up are unverified registration details; they cannot be edited through the student profile and do not confer privileges. Department-admin rights require an explicit platform-approved department mapping.
 - No university directory, department list, approved course catalogue or academic-term records have been fabricated. They must be entered by an authorised institution administrator.
 - A trusted PLATFORM_ADMIN must be established through the university-approved onboarding process before department administrators can be assigned. The application must not promote ordinary students automatically.
 - Supabase Auth leaked-password protection remains disabled and should be enabled in the project's Auth security settings.
