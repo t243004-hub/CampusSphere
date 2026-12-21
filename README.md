@@ -10,7 +10,9 @@ CampusSphere is a university academic workspace and student collaboration platfo
 
 The frontend is hosted on GitHub Pages. Authenticated features use the Spring Boot API hosted on Render and Supabase Authentication/PostgreSQL.
 
-## Live features
+## Production features
+
+The currently verified production release is V12:
 
 - Supabase email/password authentication and JWT-backed profiles.
 - Private personal notes and tasks.
@@ -23,6 +25,15 @@ The frontend is hosted on GitHub Pages. Authenticated features use the Spring Bo
 - Administrator-only batch audit trail.
 - University academic catalogue, department-scoped administration and capacity-checked course enrollment (Flyway V10–V12).
 - Private personal file storage with authenticated upload, listing, signed downloads and deletion (25 MiB per file).
+
+## Merged in main — production rollout pending
+
+The following releases have been merged and passed GitHub validation, but are not considered live until Render deploys the current main commit and Flyway records the migrations in production:
+
+- Study-group file attachments, member reports and moderation queue (V13).
+- Per-account personal storage quota of 250 MiB, enforced at the Storage upload boundary and metadata registration (V14).
+- Private personal calendar events with create, edit and delete (V15).
+- CR/ACR and authorised administrator editing and cancellation of batch announcements (no new migration).
 
 See:
 - [Implementation status](docs/IMPLEMENTATION-STATUS.md)
@@ -39,13 +50,12 @@ See:
 - A university-approved process must establish the first platform administrator. The project does not fabricate official records or promote students automatically.
 - Supabase service-role keys, database passwords, Telegram bot tokens and OAuth secrets must never be stored in frontend code or Git.
 
-## Remaining configuration and development
+## Remaining configuration and release work
 
-- Aggregate personal-storage quota accounting and administration.
-- Study-group attachments and moderation.
-- Announcement editing/cancellation and personal calendar management.
-- Google Drive OAuth and Telegram account linking, pending credentials and account-linking approval.
-- Full multi-account end-to-end, accessibility and mobile-device release testing.
-- University-approved onboarding of the first PLATFORM_ADMIN and verified institutional catalogue data.
+- Verify production rollout of V13–V15 and exercise the new workflows with separate student and moderator accounts.
+- Establish the first PLATFORM_ADMIN through a university-approved process and populate verified institutional/course data.
+- Configure Google Drive OAuth and Telegram only after approved credentials and account-linking decisions are available.
+- Complete multi-account end-to-end, accessibility and mobile-device testing.
+- Enable Supabase leaked-password protection. Review the remaining Flyway metadata RLS advisory with a migration-owner-compatible access policy before changing it.
 
 The demo preview can show sample data. Authenticated live screens must use records returned by the backend and clearly distinguish any feature that is not yet enabled.
