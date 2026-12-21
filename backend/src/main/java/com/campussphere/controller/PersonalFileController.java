@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.campussphere.model.PersonalFileRequest;
 import com.campussphere.model.PersonalFileResponse;
+import com.campussphere.model.PersonalFileUsageResponse;
 import com.campussphere.service.PersonalFileService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -24,6 +25,11 @@ public class PersonalFileController {
     @GetMapping
     public List<PersonalFileResponse> list(@AuthenticationPrincipal Jwt jwt) {
         return service.list(jwt);
+    }
+
+    @GetMapping("/usage")
+    public PersonalFileUsageResponse usage(@AuthenticationPrincipal Jwt jwt) {
+        return service.usage(jwt);
     }
 
     @PostMapping
