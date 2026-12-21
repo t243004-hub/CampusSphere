@@ -278,6 +278,7 @@
       if (result.error) throw result.error;
       return result.data;
     },
+    userId: function () { return currentSession && currentSession.user ? currentSession.user.id : null; },
     listPersonalFiles: function () { return apiRequest("/api/personal-files"); },
     createPersonalFile: function (file) {
       return apiRequest("/api/personal-files", { method: "POST", body: JSON.stringify(file) });
