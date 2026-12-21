@@ -217,7 +217,7 @@ function showPersonalCalendarEventModal(eventId=null){
  '<div class="field"><label>End time (optional)</label><input id="personalEventEnd" type="time" value="'+value('endTime').slice(0,5)+'"></div>'+
  '<div class="field full"><label>Location (optional)</label><input id="personalEventLocation" maxlength="180" value="'+value('location')+'" placeholder="e.g. ETE Lab or Online"></div>'+
  '<div class="field full"><label>Description (optional)</label><textarea id="personalEventDescription" maxlength="2000" placeholder="Add notes or preparation details">'+value('description')+'</textarea></div></div>'+
- '<div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="savePersonalCalendarEvent('+(existing?'''+esc(existing.id)+''':'null')+')">'+(existing?'Save changes':'Save event')+'</button></div>');
+ '<div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" data-action="save-personal-calendar-event" data-id="'+(existing?esc(existing.id):'')+'">'+(existing?'Save changes':'Save event')+'</button></div>');
 }
 window.savePersonalCalendarEvent=async function(eventId=null){
  if(!window.CampusSphereAuth?.isLive())return toast('Sign in to save personal calendar events.');
@@ -894,6 +894,7 @@ document.addEventListener('click',async e=>{
  if(act==='edit-personal-calendar-event'&&window.CampusSphereAuth?.isLive())showPersonalCalendarEventModal(id);
  if(act==='delete-personal-calendar-event'&&window.CampusSphereAuth?.isLive())deletePersonalCalendarEvent(id);
  if(act==='refresh-personal-calendar'&&window.CampusSphereAuth?.isLive())refreshPersonalCalendar();
+ if(act==='save-personal-calendar-event'&&window.CampusSphereAuth?.isLive())savePersonalCalendarEvent(action.dataset.id||null);
  if(act==='copy-batch-code'){const code=action.dataset.code||'';if(code&&navigator.clipboard?.writeText){navigator.clipboard.writeText(code).then(()=>toast('Invite code copied.')).catch(()=>toast('Invite code: '+code))}else toast('Invite code: '+code)}
  if(act==='submit-batch-announcement')publishBatchAnnouncement();
  if(act==='delete-task'){if(window.CampusSphereAuth?.isLive()){try{await window.CampusSphereAuth.deleteTask(id)}catch(err){return toast(err.message)}}data.tasks=data.tasks.filter(t=>String(t.id)!==String(id));persist();renderPage('tasks');toast('Task deleted.')}
