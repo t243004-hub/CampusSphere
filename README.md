@@ -35,7 +35,7 @@ See:
 
 ## Security and governance
 
-- Student accounts cannot self-assign student IDs, departments, semesters or privileged roles.
+- Students can edit only their display name after registration. Student ID, department and semester entered at sign-up are self-declared until institutionally verified; they do not grant administrator access. Privileged roles require an authorised assignment.
 - Department administrator access is scoped to explicitly assigned departments.
 - Row-level security and least-privilege database grants protect private notes, batch content and files.
 - A university-approved process must establish the first platform administrator. The project does not fabricate official records or promote students automatically.
