@@ -532,13 +532,7 @@ BEGIN
      WHERE course_offering_id = p_course_offering_id AND user_id = actor_id
      FOR UPDATE;
 
-    IF enrollment_id IS NOT NULL THEN
-        IF existing_status = 'ACTIVE' THEN
-            RETURN enrollment_id;
-        END IF;
-        UPDATE public.academic_course_enrollments
-           SET status = 'ACTIVE', batch_id = p_batch_id, enrolled_at = now()
-         WHERE id = enrollment_id;
+    IF enrollment_id IS NOT NULL AND existing_status = 'ACTIVE' THEN
         RETURN enrollment_id;
     END IF;
 
@@ -550,6 +544,13 @@ BEGIN
             RAISE EXCEPTION 'This course offering has reached its enrollment capacity'
                 USING ERRCODE = '23514';
         END IF;
+    END IF;
+
+    IF enrollment_id IS NOT NULL THEN
+        UPDATE public.academic_course_enrollments
+           SET status = 'ACTIVE', batch_id = p_batch_id, enrolled_at = now()
+         WHERE id = enrollment_id;
+        RETURN enrollment_id;
     END IF;
 
     INSERT INTO public.academic_course_enrollments
@@ -575,9 +576,11 @@ BEGIN
             USING ERRCODE = '28000';
     END IF;
 
-    DELETE FROM public.academic_course_enrollments
+    UPDATE public.academic_course_enrollments
+       SET status = 'DROPPED'
      WHERE course_offering_id = p_course_offering_id
-       AND user_id = (SELECT auth.uid());
+       AND user_id = (SELECT auth.uid())
+       AND status = 'ACTIVE';
     RETURN true;
 END;
 $;
