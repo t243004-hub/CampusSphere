@@ -114,3 +114,44 @@ WITH CHECK (
     bucket_id = 'personal-files'
     AND app_private.can_upload_personal_file_object(name, metadata)
 );
+
+
+-- Return account usage from the actual private Storage objects, including
+-- objects left behind if a client-side metadata cleanup fails.
+CREATE OR REPLACE FUNCTION app_private.get_personal_storage_usage()
+RETURNS TABLE(file_count bigint, used_bytes bigint)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $usage$
+DECLARE
+    current_owner uuid := (SELECT auth.uid());
+BEGIN
+    IF current_owner IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required to view personal storage usage.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT
+        COUNT(DISTINCT object_record.name)::bigint,
+        COALESCE(
+            SUM(CASE
+                  WHEN COALESCE(object_record.metadata->>'size', '') ~ '^[0-9]+$'
+                  THEN (object_record.metadata->>'size')::bigint
+                  ELSE 0
+                END),
+            0
+        )::bigint
+    FROM storage.objects object_record
+    WHERE object_record.bucket_id = 'personal-files'
+      AND object_record.owner_id = current_owner::text
+      AND NOT COALESCE(object_record.is_delete_marker, false);
+END;
+$usage$;
+
+REVOKE ALL ON FUNCTION app_private.get_personal_storage_usage()
+    FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION app_private.get_personal_storage_usage()
+    TO authenticated;
