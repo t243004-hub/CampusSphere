@@ -3,6 +3,7 @@ package com.campussphere.service;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import java.util.UUID;
@@ -60,6 +61,34 @@ class StudyGroupAttachmentServiceAuthorizationTest {
                 """, Integer.class, POST_ID, GROUP_ID)).thenReturn(1);
 
         assertDoesNotThrow(() -> service.list(jwt, GROUP_ID, POST_ID));
+    }
+
+    @Test
+    void metadataCannotBeRegisteredWithoutUploadedPrivateObject() {
+        when(jdbc.queryForObject("SELECT app_private.is_study_group_member(?)", Boolean.class, GROUP_ID))
+                .thenReturn(true);
+        when(jdbc.queryForObject("""
+                SELECT count(*) FROM public.study_group_posts
+                WHERE id = ? AND group_id = ? AND moderation_status = 'VISIBLE'
+                """, Integer.class, POST_ID, GROUP_ID)).thenReturn(1);
+        when(jdbc.queryForObject(
+                org.mockito.ArgumentMatchers.contains("FROM storage.objects"),
+                eq(Integer.class),
+                eq(GROUP_ID + "/" + POST_ID + "/" + USER_ID
+                        + "/33333333-3333-4333-8333-333333333333/lecture.pdf"),
+                eq(USER_ID.toString()),
+                eq(1024L))).thenReturn(0);
+        StudyGroupAttachmentRequest request = new StudyGroupAttachmentRequest(
+                UUID.fromString("33333333-3333-4333-8333-333333333333"),
+                "lecture.pdf", "application/pdf", 1024L,
+                GROUP_ID + "/" + POST_ID + "/" + USER_ID
+                        + "/33333333-3333-4333-8333-333333333333/lecture.pdf"
+        );
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.create(jwt, GROUP_ID, POST_ID, request));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
     }
 
     @Test

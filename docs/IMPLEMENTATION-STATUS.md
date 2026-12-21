@@ -32,6 +32,7 @@ The following changes are merged and have passed GitHub PR validation. They are 
 | Release | Implementation | Production status |
 |---|---|---|
 | V13 | Private study-group attachments, member reporting, moderator queue and content removal | Awaiting Render deployment |
+| V16 | Storage-level five-object-per-post cap and owner-matched object check before metadata registration | Awaiting Render deployment |
 | V14 | 250 MiB per-account personal Storage quota, upload-boundary enforcement and usage meter | Awaiting Render deployment |
 | No migration | Authorised batch announcement edit/cancel API and frontend controls | Awaiting Render deployment |
 | V15 | Private personal calendar events with create/edit/delete | Awaiting Render deployment |
@@ -40,6 +41,7 @@ The following changes are merged and have passed GitHub PR validation. They are 
 
 - Private `study-group-files` bucket with member-scoped object read/upload and uploader/moderator delete access.
 - Up to five attachments per post, 10 MiB each, with MIME, filename and object-path validation.
+- V16 enforces the five-object cap inside the Storage upload policy and requires the actual uploader-owned Storage object before metadata can be inserted, preventing direct-Storage and metadata-only bypasses.
 - Members can report posts and replies; group owners and authorised batch moderators can review reports.
 - Removed posts and replies are hidden from normal discussion views.
 
@@ -65,7 +67,7 @@ The following changes are merged and have passed GitHub PR validation. They are 
 
 - V10, V11 and V12 are installed in production and verified successful in Flyway.
 - The `batch-materials` and `personal-files` Storage buckets are private; the personal-file bucket has a 25 MiB per-file limit.
-- The V13, V14 and V15 SQL chain passed a rollback-only execution against Supabase. Follow-up checks confirmed all test schema objects and the test bucket were rolled back; production Flyway remains at V12.
+- The V13–V16 SQL chain passed a rollback-only execution against Supabase. Follow-up checks confirmed all test schema objects and the test bucket were rolled back; production Flyway remains at V12.
 - The production audit shows RLS enabled on application data tables. Supabase still flags RLS disabled on `public.flyway_schema_history`; the current privilege audit shows no direct grants to `anon` or `authenticated`. Do not enable RLS without a migration-owner-compatible policy plan.
 - Supabase Auth leaked-password protection remains disabled and should be enabled in Auth security settings.
 
@@ -80,8 +82,8 @@ The following changes are merged and have passed GitHub PR validation. They are 
 
 - Latest confirmed live Render deployment: `dep-dck897u1egvs73dr9b50`, commit `429b90faef2ff0071317a3c72ec0e0d6cde9c4ec`.
 - Render service is configured to deploy from `main`, but no newer deployment is present in the deployment list as of this status update.
-- Main branch now contains the merged PR #22–#25 work. The main-branch validation after the V15 merge is still running at the time this document was prepared.
-- Production Flyway history remains V12; V13–V15 are not yet recorded in production.
+- Main branch contains the merged PR #22–#27 work. The main-branch validation for the V13–V15 release passed; V16 pull-request validation is the current hardening check.
+- Production Flyway history remains V12; V13–V16 are not yet recorded in production.
 
 ## Deployment endpoints
 

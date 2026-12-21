@@ -75,6 +75,24 @@ public class StudyGroupAttachmentService {
         requireGroupMember(groupId);
         requireVisiblePost(groupId, postId);
         validate(userId, groupId, postId, request);
+        Integer uploadedObjectCount = jdbc.queryForObject("""
+                SELECT count(*) FROM storage.objects
+                WHERE bucket_id = 'study-group-files'
+                  AND name = ?
+                  AND owner_id = ?
+                  AND CASE
+                        WHEN COALESCE(metadata->>'size', '') <> ''
+                         AND COALESCE(metadata->>'size', '') !~ '[^0-9]'
+                        THEN (metadata->>'size')::bigint = ?
+                        ELSE false
+                      END
+                """, Integer.class, request.storagePath().trim(),
+                userId.toString(), request.sizeBytes());
+        if (uploadedObjectCount == null || uploadedObjectCount != 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Upload the attachment to private group storage before registering it.");
+        }
+
         // Serialize attachment registrations for this post so the per-post cap cannot be raced.
         jdbc.queryForObject("""
                 SELECT id FROM public.study_group_posts
