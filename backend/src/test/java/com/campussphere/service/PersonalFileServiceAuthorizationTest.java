@@ -1,13 +1,19 @@
 package com.campussphere.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 import java.util.UUID;
 
 import com.campussphere.config.RlsContext;
 import com.campussphere.model.PersonalFileRequest;
+import com.campussphere.model.PersonalFileUsageResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -38,6 +45,23 @@ class PersonalFileServiceAuthorizationTest {
         service = new PersonalFileService(jdbc, rlsContext);
         when(jwt.getSubject()).thenReturn(STUDENT_ID.toString());
         when(rlsContext.userIdFromSubject(STUDENT_ID.toString())).thenReturn(STUDENT_ID);
+    }
+
+    @Test
+    void usageIsScopedToTheAuthenticatedStudent() {
+        PersonalFileUsageResponse expected =
+                new PersonalFileUsageResponse(2, 1024L, 262144000L, 262142976L, 0.0);
+        when(jdbc.queryForObject(anyString(), any(RowMapper.class)))
+                .thenReturn(expected);
+
+        PersonalFileUsageResponse result = service.usage(jwt);
+
+        assertNotNull(result);
+        assertEquals(expected, result);
+        verify(rlsContext).apply(STUDENT_ID);
+        verify(jdbc).queryForObject(
+                org.mockito.ArgumentMatchers.contains("app_private.get_personal_storage_usage()"),
+                any(RowMapper.class));
     }
 
     @Test
