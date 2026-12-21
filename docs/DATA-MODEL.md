@@ -71,3 +71,6 @@ This document describes the currently deployed collaboration model and the acade
 - Storage SELECT requires a matching metadata record. Upload and deletion require the user's own UUID-scoped path.
 - Downloads use a 60-second signed URL; public bucket access is disabled.
 - Per-file maximum: 25 MiB.
+
+
+V12 further restricts `academic_department_admins` to read-only direct table access. Assignment and revocation execute through narrowly scoped database procedures that independently verify the platform-administrator role.
