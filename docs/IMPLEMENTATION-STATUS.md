@@ -19,7 +19,7 @@ Updated: December 21, 2026
 | Member notifications | Live | Trigger-generated personal notifications and per-user read state |
 | Study groups | Live | Batch-scoped open/invite-only groups, posts, comments and member lists |
 | Administrator audit trail | Live | Admin-only batch change history, V9 |
-| Personal cloud files | Demo only | Personal storage and quotas remain |
+| Personal cloud files | Live | Private owner-scoped Storage, 25 MiB per file, signed downloads and delete; aggregate quotas are not implemented |
 | Google Drive | Not configured | OAuth connection and authorised account linking are not configured |
 | Telegram | Not configured | Bot account linking and delivery are not configured |
 
@@ -38,7 +38,7 @@ Planned in V10:
 - Safe self-service display-name updates; student ID, department, semester and roles remain administrator-controlled.
 - Student and administrator academic catalogue screens.
 
-V10 was exercised in a transaction that was rolled back against the current database to validate PostgreSQL syntax and object compatibility. It has not been installed in production.
+V10, V11 and V12 are installed in production and verified successful in Flyway after the Render deployment.
 
 ## Verified production security
 
@@ -48,7 +48,7 @@ V10 was exercised in a transaction that was rolled back against the current data
 - V7 revokes direct client EXECUTE on the notification trigger helper.
 - V8 study groups enforce active batch membership, invite-only visibility and membership revocation. Rollback-only production tests confirmed discussion access is lost after batch departure.
 - V9 administrator audit records are readable only through an RLS policy checking batch-admin authority; anonymous and direct client write privileges are denied.
-- The V10 migration defines explicit RLS and least-privilege table grants for the new catalogue tables. This is not a production verification until deployed.
+- V10–V12 production policies were checked directly: new public tables have RLS, anonymous reads are denied, student enrollment writes use guarded database functions, and department administrator writes are restricted to platform-admin-checked functions.
 
 ## Release blockers / governance
 
