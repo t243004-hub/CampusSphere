@@ -336,3 +336,27 @@ body.dark .auth-tabs button.active { background: #303d60; color: #c8bdff; }
 
 
 .audit-list{max-height:65vh;overflow:auto}.audit-entry{padding:12px 0;border-bottom:1px solid var(--line)}.audit-entry-main{display:flex;flex-direction:column;gap:5px}.audit-entry-main>strong{font-size:13px}.audit-entry-main>span{font-size:11px;color:var(--muted)}.audit-metadata{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface-2);border-radius:8px;padding:10px;font-size:11px;max-height:180px;overflow:auto}
+
+
+/* Study-group file sharing and moderation */
+.group-attachments{margin:12px 0;padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.group-attachment{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line)}
+.group-attachment:last-child{border-bottom:0}
+.group-attachment .row-main{min-width:0}
+.group-attachment .row-main strong{overflow-wrap:anywhere}
+.attachment-icon{height:34px;width:34px;flex:0 0 34px;border-radius:9px;display:grid;place-items:center;background:var(--soft);color:#7055de;font-size:17px}
+.group-inline-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:9px}
+.danger-link{color:#bd3a42}
+.moderation-item{padding:14px 0;border-bottom:1px solid var(--line)}
+.moderation-item:last-child{border-bottom:0}
+.moderation-item p{overflow-wrap:anywhere}
+.btn-danger{background:#b83e49;color:#fff;border:1px solid #b83e49}
+.btn-danger:hover{background:#9f303a}
+body.dark .group-attachments{background:#17213a;border-color:var(--line)}
+body.dark .attachment-icon{background:#302a54;color:#d0c6ff}
+@media(max-width:760px){
+ .group-attachment{align-items:flex-start;flex-wrap:wrap}
+ .group-attachment .row-main{flex:1 1 calc(100% - 50px)}
+ .group-attachment button{margin-left:42px}
+ .moderation-item .form-actions{flex-wrap:wrap}
+}
