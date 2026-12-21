@@ -75,6 +75,20 @@ public class StudyGroupAttachmentService {
         requireGroupMember(groupId);
         requireVisiblePost(groupId, postId);
         validate(userId, groupId, postId, request);
+        // Serialize attachment registrations for this post so the per-post cap cannot be raced.
+        jdbc.queryForObject("""
+                SELECT id FROM public.study_group_posts
+                WHERE id = ? AND group_id = ? AND moderation_status = 'VISIBLE'
+                FOR UPDATE
+                """, UUID.class, postId, groupId);
+        Integer existingCount = jdbc.queryForObject("""
+                SELECT count(*) FROM public.study_group_attachments
+                WHERE group_id = ? AND post_id = ?
+                """, Integer.class, groupId, postId);
+        if (existingCount != null && existingCount >= 5) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "A discussion post can contain up to five attachments.");
+        }
 
         try {
             jdbc.update("""
