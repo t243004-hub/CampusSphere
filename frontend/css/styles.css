@@ -360,3 +360,10 @@ body.dark .attachment-icon{background:#302a54;color:#d0c6ff}
  .group-attachment button{margin-left:42px}
  .moderation-item .form-actions{flex-wrap:wrap}
 }
+
+
+/* Personal storage quota indicator */
+.storage-quota{padding:14px;margin-bottom:14px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.storage-quota-track{height:10px;overflow:hidden;border-radius:999px;background:var(--line);margin:10px 0}
+.storage-quota-fill{height:100%;min-width:0;border-radius:999px;background:var(--primary,#6556d9);transition:width .2s ease}
+body.dark .storage-quota{background:#17213a}
