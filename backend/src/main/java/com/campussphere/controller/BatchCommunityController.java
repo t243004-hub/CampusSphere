@@ -71,4 +71,20 @@ public class BatchCommunityController {
                                                           @Valid @RequestBody BatchAnnouncementRequest request) {
         return service.createAnnouncement(jwt, batchId, request);
     }
+
+    @PatchMapping("/{batchId}/announcements/{announcementId}")
+    public BatchAnnouncementResponse updateAnnouncement(@AuthenticationPrincipal Jwt jwt,
+                                                          @PathVariable UUID batchId,
+                                                          @PathVariable UUID announcementId,
+                                                          @Valid @RequestBody BatchAnnouncementRequest request) {
+        return service.updateAnnouncement(jwt, batchId, announcementId, request);
+    }
+
+    @PostMapping("/{batchId}/announcements/{announcementId}/cancel")
+    public BatchAnnouncementResponse cancelAnnouncement(@AuthenticationPrincipal Jwt jwt,
+                                                          @PathVariable UUID batchId,
+                                                          @PathVariable UUID announcementId) {
+        return service.cancelAnnouncement(jwt, batchId, announcementId);
+    }
+
 }
