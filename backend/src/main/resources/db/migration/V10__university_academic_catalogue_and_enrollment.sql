@@ -368,7 +368,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.academic_programs TO authenticate
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.academic_terms TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.academic_courses TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.academic_course_offerings TO authenticated;
-GRANT SELECT, INSERT, DELETE ON public.academic_course_enrollments TO authenticated;
+GRANT SELECT ON public.academic_course_enrollments TO authenticated;
 
 -- A student may edit only their display name. Academic identifiers and roles remain admin-controlled.
 DROP POLICY IF EXISTS student_profiles_update_self_name ON public.student_profiles;
@@ -461,3 +461,120 @@ GRANT EXECUTE ON FUNCTION app_private.assign_academic_department_admin(uuid, uui
     TO authenticated;
 GRANT EXECUTE ON FUNCTION app_private.revoke_academic_department_admin(uuid, uuid)
     TO authenticated;
+
+-- Course enrollment is executed through narrowly scoped RPCs so capacity checks
+-- and the active-batch/term relationship are atomic and cannot be bypassed.
+CREATE OR REPLACE FUNCTION app_private.enroll_academic_course(
+    p_course_offering_id uuid,
+    p_batch_id uuid
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    actor_id uuid := auth.uid();
+    offering_department uuid;
+    offering_term uuid;
+    offering_capacity integer;
+    current_count integer;
+    enrollment_id uuid;
+BEGIN
+    IF actor_id IS NULL THEN
+        RAISE EXCEPTION 'Sign in to enroll in a course'
+            USING ERRCODE = '28000';
+    END IF;
+
+    IF NOT app_private.is_batch_member(p_batch_id) THEN
+        RAISE EXCEPTION 'Join the official batch before enrolling'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT department_id, academic_term_id, capacity
+      INTO offering_department, offering_term, offering_capacity
+      FROM public.academic_course_offerings
+     WHERE id = p_course_offering_id AND is_active = true
+     FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Active course offering not found'
+            USING ERRCODE = 'P0002';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.batch_communities bc
+        WHERE bc.id = p_batch_id
+          AND bc.is_official = true
+          AND bc.academic_term_id = offering_term
+          AND bc.academic_department_id = offering_department
+    ) THEN
+        RAISE EXCEPTION 'Course offering does not belong to this official batch term'
+            USING ERRCODE = '23514';
+    END IF;
+
+    SELECT id, status INTO enrollment_id, current_count
+      FROM public.academic_course_enrollments
+     WHERE course_offering_id = p_course_offering_id AND user_id = actor_id
+     FOR UPDATE;
+
+    IF enrollment_id IS NOT NULL THEN
+        IF current_count::text = 'ACTIVE' THEN
+            RETURN enrollment_id;
+        END IF;
+        UPDATE public.academic_course_enrollments
+           SET status = 'ACTIVE', batch_id = p_batch_id, enrolled_at = now()
+         WHERE id = enrollment_id;
+        RETURN enrollment_id;
+    END IF;
+
+    IF offering_capacity IS NOT NULL THEN
+        SELECT count(*)::integer INTO current_count
+          FROM public.academic_course_enrollments
+         WHERE course_offering_id = p_course_offering_id AND status = 'ACTIVE';
+        IF current_count >= offering_capacity THEN
+            RAISE EXCEPTION 'This course offering has reached its enrollment capacity'
+                USING ERRCODE = '23514';
+        END IF;
+    END IF;
+
+    INSERT INTO public.academic_course_enrollments
+        (course_offering_id, batch_id, user_id, status)
+    VALUES (p_course_offering_id, p_batch_id, actor_id, 'ACTIVE')
+    RETURNING id INTO enrollment_id;
+
+    RETURN enrollment_id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION app_private.drop_academic_course(
+    p_course_offering_id uuid
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+    IF (SELECT auth.uid()) IS NULL THEN
+        RAISE EXCEPTION 'Sign in to update course enrollment'
+            USING ERRCODE = '28000';
+    END IF;
+
+    DELETE FROM public.academic_course_enrollments
+     WHERE course_offering_id = p_course_offering_id
+       AND user_id = (SELECT auth.uid());
+END;
+$$;
+
+REVOKE ALL ON FUNCTION app_private.enroll_academic_course(uuid, uuid)
+    FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION app_private.drop_academic_course(uuid)
+    FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION app_private.enroll_academic_course(uuid, uuid)
+    TO authenticated;
+GRANT EXECUTE ON FUNCTION app_private.drop_academic_course(uuid)
+    TO authenticated;
+
+REVOKE INSERT, UPDATE, DELETE ON public.academic_course_enrollments FROM authenticated;
+GRANT SELECT ON public.academic_course_enrollments TO authenticated;
