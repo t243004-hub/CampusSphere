@@ -189,7 +189,7 @@ public class StudyGroupService {
     public List<BatchMemberResponse> members(Jwt jwt, UUID groupId) {
         UUID userId = authenticatedUser(jwt);
         rlsContext.apply(userId);
-        requireGroupMember(groupId);
+        requireGroupMemberOrManager(groupId);
         return jdbc.query("""
                 SELECT profile.user_id, profile.full_name, profile.student_id, profile.department,
                        profile.semester, membership.membership_role, membership.joined_at
@@ -209,7 +209,7 @@ public class StudyGroupService {
     public List<StudyGroupPostResponse> posts(Jwt jwt, UUID groupId) {
         UUID userId = authenticatedUser(jwt);
         rlsContext.apply(userId);
-        requireGroupMember(groupId);
+        requireGroupMemberOrManager(groupId);
         return jdbc.query("""
                 SELECT post.id, post.group_id, post.author_id, profile.full_name AS author_name,
                        post.content, post.created_at, post.updated_at
@@ -242,7 +242,7 @@ public class StudyGroupService {
     public List<StudyGroupCommentResponse> comments(Jwt jwt, UUID groupId, UUID postId) {
         UUID userId = authenticatedUser(jwt);
         rlsContext.apply(userId);
-        requireGroupMember(groupId);
+        requireGroupMemberOrManager(groupId);
         requirePost(groupId, postId);
         return jdbc.query("""
                 SELECT comment.id, comment.post_id, comment.author_id,
@@ -381,6 +381,16 @@ public class StudyGroupService {
         Boolean allowed = jdbc.queryForObject("SELECT app_private.is_study_group_member(?)", Boolean.class, groupId);
         if (!Boolean.TRUE.equals(allowed)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Join this study group to view its discussions.");
+        }
+    }
+
+    private void requireGroupMemberOrManager(UUID groupId) {
+        Boolean allowed = jdbc.queryForObject(
+                "SELECT app_private.is_study_group_member(?) OR app_private.can_manage_study_group(?)",
+                Boolean.class, groupId, groupId);
+        if (!Boolean.TRUE.equals(allowed)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Join this study group or hold a batch moderation role to view its discussions.");
         }
     }
 
