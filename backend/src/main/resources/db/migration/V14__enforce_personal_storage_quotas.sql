@@ -34,3 +34,83 @@ CREATE TRIGGER trg_enforce_personal_file_storage_quota
 BEFORE INSERT ON public.personal_files
 FOR EACH ROW
 EXECUTE FUNCTION app_private.enforce_personal_file_storage_quota();
+
+
+-- Enforce the same limit at the Storage API boundary, including uploads that
+-- never make it to the personal_files metadata API. Storage's metadata->>'size'
+-- is the uploaded object size; the advisory lock serializes concurrent uploads.
+CREATE OR REPLACE FUNCTION app_private.can_upload_personal_file_object(
+    p_name text,
+    p_metadata jsonb
+)
+RETURNS boolean
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
+AS $storage_quota$
+DECLARE
+    folders text[];
+    path_owner uuid;
+    new_size_bytes bigint;
+    current_usage_bytes bigint;
+    quota_bytes constant bigint := 262144000; -- 250 MiB
+BEGIN
+    folders := storage.foldername(p_name);
+    IF folders IS NULL OR cardinality(folders) <> 2 THEN
+        RETURN false;
+    END IF;
+
+    IF folders[1] !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       OR folders[2] !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+        RETURN false;
+    END IF;
+
+    path_owner := folders[1]::uuid;
+    IF path_owner <> (SELECT auth.uid()) THEN
+        RETURN false;
+    END IF;
+
+    IF p_metadata IS NULL OR COALESCE(p_metadata->>'size', '') !~ '^[0-9]+$' THEN
+        RETURN false;
+    END IF;
+
+    new_size_bytes := (p_metadata->>'size')::bigint;
+    IF new_size_bytes <= 0 OR new_size_bytes > 26214400 THEN
+        RETURN false;
+    END IF;
+
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(path_owner::text, 0::bigint)
+    );
+
+    SELECT COALESCE(
+               SUM(CASE
+                     WHEN COALESCE(object_record.metadata->>'size', '') ~ '^[0-9]+$'
+                     THEN (object_record.metadata->>'size')::bigint
+                     ELSE 0
+                   END),
+               0
+           )::bigint
+      INTO current_usage_bytes
+      FROM storage.objects object_record
+     WHERE object_record.bucket_id = 'personal-files'
+       AND object_record.owner_id = path_owner::text
+       AND NOT COALESCE(object_record.is_delete_marker, false);
+
+    RETURN current_usage_bytes + new_size_bytes <= quota_bytes;
+END;
+$storage_quota$;
+
+REVOKE ALL ON FUNCTION app_private.can_upload_personal_file_object(text, jsonb)
+    FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION app_private.can_upload_personal_file_object(text, jsonb)
+    TO authenticated;
+
+DROP POLICY IF EXISTS personal_files_storage_upload_owner ON storage.objects;
+CREATE POLICY personal_files_storage_upload_owner
+ON storage.objects FOR INSERT TO authenticated
+WITH CHECK (
+    bucket_id = 'personal-files'
+    AND app_private.can_upload_personal_file_object(name, metadata)
+);
