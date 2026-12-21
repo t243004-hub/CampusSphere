@@ -160,19 +160,43 @@ function batchAnnouncementActions(announcement){
  if(!canManageBatch()||String(announcement.status||'').toUpperCase()==='CANCELLED')return '';
  return '<div class="group-inline-actions"><button class="action-link" data-action="edit-batch-announcement" data-id="'+esc(announcement.id)+'">Edit</button><button class="action-link danger-link" data-action="cancel-batch-announcement" data-id="'+esc(announcement.id)+'">Cancel</button></div>';
 }
+async function loadPersonalCalendarEvents(){
+ if(!window.CampusSphereAuth?.isLive()||data.personalCalendarLoading)return;
+ data.personalCalendarLoading=true;data.personalCalendarError=null;
+ const page=document.getElementById('page-calendar');
+ if(page&&page.classList.contains('active'))page.innerHTML=renderCalendar();
+ try{
+  const events=await window.CampusSphereAuth.listPersonalCalendarEvents();
+  data.personalCalendarEvents=Array.isArray(events)?events:[];
+  data.personalCalendarLoaded=true;
+ }catch(err){
+  data.personalCalendarError=err.message||'Could not load your personal calendar.';
+ }finally{
+  data.personalCalendarLoading=false;
+  if(page&&page.classList.contains('active'))page.innerHTML=renderCalendar();
+ }
+}
+function personalCalendarEventActions(event){
+ return '<div class="group-inline-actions"><button class="action-link" data-action="edit-personal-calendar-event" data-id="'+esc(event.id)+'">Edit</button><button class="action-link danger-link" data-action="delete-personal-calendar-event" data-id="'+esc(event.id)+'">Delete</button></div>';
+}
 function renderCalendar(){
- if(window.CampusSphereAuth?.isLive()&&data.batchDataLoaded){
-  const events=(data.batchAnnouncements||[]).filter(a=>a.eventDate&&String(a.status||'').toUpperCase()!=='CANCELLED').sort((a,b)=>String(a.eventDate+' '+(a.startTime||'00:00')).localeCompare(String(b.eventDate+' '+(b.startTime||'00:00'))));
+ if(window.CampusSphereAuth?.isLive()){
+  const events=(data.personalCalendarEvents||[]).slice().sort((a,b)=>
+   String(a.eventDate+' '+(a.startTime||'00:00')).localeCompare(String(b.eventDate+' '+(b.startTime||'00:00'))));
+  const batchEvents=(data.batchDataLoaded?(data.batchAnnouncements||[]).filter(a=>a.eventDate&&String(a.status||'').toUpperCase()!=='CANCELLED'):[])
+   .slice().sort((a,b)=>String(a.eventDate+' '+(a.startTime||'00:00')).localeCompare(String(b.eventDate+' '+(b.startTime||'00:00'))));
   const today=new Date().toISOString().slice(0,10);
   const upcoming=events.filter(e=>String(e.eventDate)>=today);
-  const rows=events.map(function(e){
-   const when=new Date(e.eventDate+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
-   const time=e.startTime?(e.startTime+(e.endTime?' – '+e.endTime:'')):'Time not specified';
-   const extra=(e.syllabus?'<span>'+esc(e.syllabus)+'</span>':'')+(e.details?'<span>'+esc(e.details)+'</span>':'');
-   return '<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(when)+' · '+esc(time)+' · '+esc(e.announcementType)+'</span>'+extra+'</div><span class="tag '+(String(e.eventDate)>=today?'blue':'muted')+'">'+(String(e.eventDate)>=today?'Upcoming':'Past')+'</span>'+batchAnnouncementActions(e)+'</div>';
-  }).join('');
-  const upcomingRows=upcoming.map(function(e){return '<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(e.eventDate)+' · '+esc(e.startTime||'Time not specified')+'</span></div><span class="tag blue">'+esc(e.announcementType)+'</span>'+batchAnnouncementActions(e)+'</div>'}).join('');
-  return heading('Academic Calendar',data.activeBatch?'Events and deadlines published to '+data.activeBatch.name+'.':'Join a batch community to receive academic events.')+'<div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">Upcoming events</h3><span class="tag">'+upcoming.length+'</span></div>'+(upcomingRows||'<div class="empty-state">No upcoming batch events have been posted.</div>')+'</div><div class="panel"><div class="panel-head"><h3 class="panel-title">All published events</h3><span class="tag">'+events.length+'</span></div>'+(rows||'<div class="empty-state">Announcements with event dates will appear here.</div>')+'</div></div>';
+  const fmtDate=value=>new Date(value+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+  const fmtTime=e=>e.startTime?(e.startTime.slice(0,5)+(e.endTime?' – '+e.endTime.slice(0,5):'')):'All day';
+  const ownRows=events.map(e=>'<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(fmtDate(e.eventDate))+' · '+esc(fmtTime(e))+' · '+esc(e.category)+'</span>'+(e.location?'<span>'+esc(e.location)+'</span>':'')+(e.description?'<span>'+esc(e.description)+'</span>':'')+'</div>'+personalCalendarEventActions(e)+'</div>').join('');
+  const batchRows=batchEvents.map(e=>'<div class="event-row"><div class="bullet-icon">⚑</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(fmtDate(e.eventDate))+' · '+esc(e.startTime?e.startTime.slice(0,5):'Time not specified')+' · '+esc(e.announcementType)+'</span>'+(e.details?'<span>'+esc(e.details)+'</span>':'')+'</div><span class="tag blue">Batch</span>'+batchAnnouncementActions(e)+'</div>').join('');
+  const status=data.personalCalendarLoading?'<div class="empty-state">Loading your personal calendar…</div>':data.personalCalendarError?'<div class="notice-box">Personal calendar could not be loaded: '+esc(data.personalCalendarError)+' <button class="btn btn-light" data-action="refresh-personal-calendar">Retry</button></div>':'';
+  const personalPanel='<div class="panel"><div class="panel-head"><div><h3 class="panel-title">My personal events</h3><span class="small muted">Private events visible only to your account.</span></div><span class="tag">'+events.length+' events</span></div>'+(status||'')+(ownRows||(!data.personalCalendarLoading&&!data.personalCalendarError?'<div class="empty-state">No personal events yet. Add exams, study sessions, reminders or appointments.</div>':''))+'</div>';
+  const batchPanel='<div class="panel"><div class="panel-head"><div><h3 class="panel-title">Batch announcements</h3><span class="small muted">'+(data.activeBatch?esc(data.activeBatch.name):'Join a batch to see shared events.')+'</span></div><span class="tag">'+batchEvents.length+' events</span></div>'+(batchRows||'<div class="empty-state">No upcoming or scheduled batch announcements.</div>')+'</div>';
+  return heading('Academic Calendar','Your private schedule alongside official batch events.','<button class="btn btn-light" data-action="refresh-personal-calendar">↻ Refresh</button><button class="btn btn-primary" data-action="add-personal-calendar-event">＋ Add event</button>')
+   +'<div class="grid stats-grid">'+stat(events.length,'My events','▦')+stat(upcoming.length,'Upcoming personal events','◷','blue')+stat(batchEvents.length,'Batch events','⚑','green')+stat('Private','Personal event visibility','🔒','orange')+'</div>'
+   +'<div class="grid two-col">'+personalPanel+batchPanel+'</div>';
  }
  const events=[...data.announcements.filter(a=>a.status!=='Cancelled'),...data.events];
  return heading('Calendar & Timetable','Your personal schedule and official course events.')+'<div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">December 2026</h3><span class="tag">Month view</span></div>'+miniCalendar()+'<div class="notice-box" style="margin-top:15px">Demo calendar preview.</div></div><div class="panel"><div class="panel-head"><h3 class="panel-title">Upcoming academic events</h3><span class="tag">'+events.length+' events</span></div>'+events.map(e=>'<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(e.course)+' · '+esc(e.date)+' · '+esc(e.start||'')+'</span></div><span class="tag">'+esc(e.type)+'</span></div>').join('')+'</div></div>';
