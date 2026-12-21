@@ -293,34 +293,62 @@ USING (app_private.is_academic_platform_admin());
 CREATE POLICY academic_programs_select_active
 ON public.academic_programs FOR SELECT TO authenticated
 USING (is_active = true OR app_private.can_manage_academic_department(department_id));
-CREATE POLICY academic_programs_manage_department
-ON public.academic_programs FOR ALL TO authenticated
+CREATE POLICY academic_programs_insert_department
+ON public.academic_programs FOR INSERT TO authenticated
+WITH CHECK (app_private.can_manage_academic_department(department_id)
+    AND created_by = (SELECT auth.uid()));
+CREATE POLICY academic_programs_update_department
+ON public.academic_programs FOR UPDATE TO authenticated
 USING (app_private.can_manage_academic_department(department_id))
 WITH CHECK (app_private.can_manage_academic_department(department_id));
+CREATE POLICY academic_programs_delete_department
+ON public.academic_programs FOR DELETE TO authenticated
+USING (app_private.can_manage_academic_department(department_id));
 
 CREATE POLICY academic_terms_select_active
 ON public.academic_terms FOR SELECT TO authenticated
 USING (is_active = true OR app_private.can_manage_academic_department(department_id));
-CREATE POLICY academic_terms_manage_department
-ON public.academic_terms FOR ALL TO authenticated
+CREATE POLICY academic_terms_insert_department
+ON public.academic_terms FOR INSERT TO authenticated
+WITH CHECK (app_private.can_manage_academic_department(department_id)
+    AND created_by = (SELECT auth.uid()));
+CREATE POLICY academic_terms_update_department
+ON public.academic_terms FOR UPDATE TO authenticated
 USING (app_private.can_manage_academic_department(department_id))
 WITH CHECK (app_private.can_manage_academic_department(department_id));
+CREATE POLICY academic_terms_delete_department
+ON public.academic_terms FOR DELETE TO authenticated
+USING (app_private.can_manage_academic_department(department_id));
 
 CREATE POLICY academic_courses_select_active
 ON public.academic_courses FOR SELECT TO authenticated
 USING (is_active = true OR app_private.can_manage_academic_department(department_id));
-CREATE POLICY academic_courses_manage_department
-ON public.academic_courses FOR ALL TO authenticated
+CREATE POLICY academic_courses_insert_department
+ON public.academic_courses FOR INSERT TO authenticated
+WITH CHECK (app_private.can_manage_academic_department(department_id)
+    AND created_by = (SELECT auth.uid()));
+CREATE POLICY academic_courses_update_department
+ON public.academic_courses FOR UPDATE TO authenticated
 USING (app_private.can_manage_academic_department(department_id))
 WITH CHECK (app_private.can_manage_academic_department(department_id));
+CREATE POLICY academic_courses_delete_department
+ON public.academic_courses FOR DELETE TO authenticated
+USING (app_private.can_manage_academic_department(department_id));
 
 CREATE POLICY academic_course_offerings_select_active
 ON public.academic_course_offerings FOR SELECT TO authenticated
 USING (is_active = true OR app_private.can_manage_academic_department(department_id));
-CREATE POLICY academic_course_offerings_manage_department
-ON public.academic_course_offerings FOR ALL TO authenticated
+CREATE POLICY academic_course_offerings_insert_department
+ON public.academic_course_offerings FOR INSERT TO authenticated
+WITH CHECK (app_private.can_manage_academic_department(department_id)
+    AND created_by = (SELECT auth.uid()));
+CREATE POLICY academic_course_offerings_update_department
+ON public.academic_course_offerings FOR UPDATE TO authenticated
 USING (app_private.can_manage_academic_department(department_id))
 WITH CHECK (app_private.can_manage_academic_department(department_id));
+CREATE POLICY academic_course_offerings_delete_department
+ON public.academic_course_offerings FOR DELETE TO authenticated
+USING (app_private.can_manage_academic_department(department_id));
 
 CREATE POLICY academic_course_enrollments_select_own_or_admin
 ON public.academic_course_enrollments FOR SELECT TO authenticated
@@ -371,6 +399,44 @@ REVOKE ALL ON TABLE
     public.academic_course_offerings,
     public.academic_course_enrollments
 FROM PUBLIC, anon, authenticated;
+
+-- Preserve the original creator identity and update timestamps when a
+-- catalogue administrator edits an existing institutional record.
+CREATE OR REPLACE FUNCTION app_private.preserve_academic_catalogue_creator()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        NEW.created_by := OLD.created_by;
+        NEW.updated_at := now();
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION app_private.preserve_academic_catalogue_creator()
+    FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER trg_academic_universities_preserve_creator
+BEFORE UPDATE ON public.academic_universities
+FOR EACH ROW EXECUTE FUNCTION app_private.preserve_academic_catalogue_creator();
+CREATE TRIGGER trg_academic_departments_preserve_creator
+BEFORE UPDATE ON public.academic_departments
+FOR EACH ROW EXECUTE FUNCTION app_private.preserve_academic_catalogue_creator();
+CREATE TRIGGER trg_academic_programs_preserve_creator
+BEFORE UPDATE ON public.academic_programs
+FOR EACH ROW EXECUTE FUNCTION app_private.preserve_academic_catalogue_creator();
+CREATE TRIGGER trg_academic_terms_preserve_creator
+BEFORE UPDATE ON public.academic_terms
+FOR EACH ROW EXECUTE FUNCTION app_private.preserve_academic_catalogue_creator();
+CREATE TRIGGER trg_academic_courses_preserve_creator
+BEFORE UPDATE ON public.academic_courses
+FOR EACH ROW EXECUTE FUNCTION app_private.preserve_academic_catalogue_creator();
+CREATE TRIGGER trg_academic_course_offerings_preserve_creator
+BEFORE UPDATE ON public.academic_course_offerings
+FOR EACH ROW EXECUTE FUNCTION app_private.preserve_academic_catalogue_creator();
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.academic_universities TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.academic_departments TO authenticated;
