@@ -59,6 +59,7 @@ data.activeBatchId ||= null;
 data.batchDataLoaded = false;
 data.materials = (data.materials||[]).map(m=>({...m, communityId:m.communityId||data.batchCommunity.id, semester:m.semester||data.batchCommunity.semester, blobKey:m.blobKey||null}));
 data.selectedLibraryCourse ||= 'all';
+data.academicCatalog ||= {universities:[],departments:[],programs:[],terms:[],courses:[],offerings:[],enrollments:[],departmentId:null,termId:null,loaded:false};
 function persist(){localStorage.setItem(KEY,JSON.stringify(data))}
 // Local preview files are kept in IndexedDB (not LocalStorage) so PDFs and slides can be downloaded again.
 const FILE_DB='CampusSphereFiles', FILE_STORE='uploads';
@@ -90,7 +91,30 @@ function renderDashboard(){const openTasks=data.tasks.filter(t=>!t.done).length;
 <div class="grid stats-grid">${stat(data.courses.length,'My Courses','▱')}${stat(openTasks,'Pending Tasks','☑','blue')}${stat(data.announcements.filter(a=>a.type==='Class Test'||a.type==='Exam').length,'Tests & Exams','♙','green')}${stat(data.announcements.length,'Announcements','⚑','orange')}</div>
 <div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">My Courses</h3><button class="text-link" data-page="courses">View all →</button></div>${courseRows()}</div><div class="panel"><div class="panel-head"><h3 class="panel-title">Recent Announcements</h3><button class="text-link" data-page="feed">View feed →</button></div>${announcementRows(4)}</div></div>
 ${renderBatchDashboardShortcut()}<div class="grid dashboard-lower" style="margin-top:15px"><div class="panel"><div class="panel-head"><h3 class="panel-title">My Tasks</h3><button class="text-link" data-page="tasks">See all →</button></div>${taskRows(4)}</div><div class="panel"><div class="panel-head"><h3 class="panel-title">Academic Calendar</h3><button class="text-link" data-page="calendar">Open →</button></div><div style="display:flex;justify-content:space-between;margin:0 0 8px;font-weight:700;font-size:12px"><span>December 2026</span><span class="muted">Monthly view</span></div>${miniCalendar()}<div class="event-row"><span class="tag red">Dec 15</span><div class="row-main"><strong>CT 1 – ETE-3522</strong><span>10:00 AM</span></div></div></div><div class="panel"><div class="panel-head"><h3 class="panel-title">Connected Services</h3><button class="text-link" data-page="integrations">Manage →</button></div><div class="integration-card" style="margin-bottom:9px"><div class="integration-logo">△</div><div class="row-main"><strong>Google Drive</strong><span>Not connected</span></div><span class="tag orange">Connect</span></div><div class="integration-card"><div class="integration-logo">➤</div><div class="row-main"><strong>Telegram</strong><span>Not connected</span></div><span class="tag orange">Connect</span></div></div></div>`}
-function renderProfile(){return `${heading('My Profile','Manage your personal and academic information.')}<div class="grid two-col"><div class="panel"><div style="display:flex;align-items:center;gap:14px;margin-bottom:20px"><div class="avatar" style="width:60px;height:60px;font-size:20px">${initials(data.name)}</div><div><h2 style="margin:0 0 4px;font:700 18px 'Plus Jakarta Sans'">${esc(data.name)}</h2><span class="muted">${esc(data.studentId)} · ${esc(data.department)}</span></div></div><div class="form-grid"><div class="field"><label>Full name</label><input id="profileName" value="${esc(data.name)}"></div><div class="field"><label>Student ID</label><input value="${esc(data.studentId)}" disabled></div><div class="field"><label>Department</label><input value="${esc(data.department)}" disabled></div><div class="field"><label>Academic level</label><input value="${esc(data.semester)}" disabled></div></div><div class="form-actions"><button class="btn btn-primary" data-action="save-profile">Save profile</button></div></div><div class="panel"><h3 class="panel-title">Academic identity</h3><p class="muted small">Your department and student ID are used to determine your course access. In the live application, these details will be verified by the university or administrator.</p><div class="notice-box">Your account is authenticated. Student ID and department details are profile information and may require university verification.</div></div></div>`}
+function renderProfile(){
+ const verified=!!(data.profile&&data.profile.role);
+ return `${heading('My Profile','Manage your display name and view your academic identity.')}
+ <div class="grid two-col">
+  <div class="panel">
+   <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px">
+    <div class="avatar" style="width:60px;height:60px;font-size:20px">${initials(data.name)}</div>
+    <div><h2 style="margin:0 0 4px;font:700 18px 'Plus Jakarta Sans'">${esc(data.name)}</h2><span class="muted">${esc(data.studentId||'Student ID not provided')} · ${esc(data.department||'Department not assigned')}</span></div>
+   </div>
+   <div class="form-grid">
+    <div class="field full"><label>Full name</label><input id="profileName" maxlength="100" value="${esc(data.name)}"></div>
+    <div class="field"><label>Student ID</label><input value="${esc(data.studentId||'Not assigned')}" disabled></div>
+    <div class="field"><label>Department</label><input value="${esc(data.department||'Not assigned')}" disabled></div>
+    <div class="field"><label>Academic level</label><input value="${esc(data.semester||'Not assigned')}" disabled></div>
+    <div class="field"><label>Account role</label><input value="${esc(data.profile?.role||'STUDENT')}" disabled></div>
+   </div>
+   <div class="form-actions"><button class="btn btn-primary" data-action="save-profile">Save display name</button></div>
+  </div>
+  <div class="panel"><h3 class="panel-title">Academic identity</h3>
+   <p class="muted small">Student ID, department, semester and account permissions are assigned through authorised university administration. They cannot be changed from the student profile form.</p>
+   <div class="notice-box">${verified?'Your profile is linked to an authenticated CampusSphere account.':'This is a local demo profile. Sign in to use your verified student account.'}</div>
+  </div>
+ </div>`;
+}
 function renderNotes(){
  const liveMode=!!window.CampusSphereAuth?.isLive();
  const sharedNotes=liveMode?data.notes.filter(n=>!!n.sourceMaterialId):[];
@@ -392,7 +416,12 @@ function renderSettings(){
  return heading('Settings','Manage your CampusSphere preferences.')+'<div class="panel"><div class="settings-row"><div><strong>Appearance</strong><div class="small muted">Switch between light and dark mode.</div></div><button class="btn btn-light" id="settingsTheme">Toggle theme</button></div><div class="settings-row"><div><strong>Demo data</strong><div class="small muted">Reset notes, tasks and announcements to the original sample state.</div></div><button class="btn btn-outline" data-action="reset-demo">Reset demo</button></div><div class="settings-row"><div><strong>Data mode</strong><div class="small muted">This preview saves records in this browser and uploaded sample files in IndexedDB.</div></div><span class="tag orange">Local demo</span></div><div class="settings-row"><div><strong>Privacy</strong><div class="small muted">Do not enter real passwords or private student information in this preview.</div></div><span class="tag green">Demo safe-use</span></div></div>';
 }
 
-function renderPage(page){const map={dashboard:renderDashboard,profile:renderProfile,notes:renderNotes,tasks:renderTasks,calendar:renderCalendar,files:renderFiles,courses:renderCourses,groups:renderGroups,'batch-community':renderBatchCommunity,feed:renderFeed,library:()=>renderLibrary(),questions:renderQuestions,cr:renderCR,'cr-announcement':renderCRAnnouncement,admin:renderAdmin,notifications:renderNotifications,integrations:renderIntegrations,settings:renderSettings};const fn=map[page];if(fn)document.getElementById(`page-${page}`).innerHTML=fn();updateRoleUI()}
+function renderPage(page){
+ const map={dashboard:renderDashboard,profile:renderProfile,notes:renderNotes,tasks:renderTasks,calendar:renderCalendar,files:renderFiles,courses:renderCourses,groups:renderGroups,'batch-community':renderBatchCommunity,feed:renderFeed,library:()=>renderLibrary(),questions:renderQuestions,cr:renderCR,'cr-announcement':renderCRAnnouncement,admin:renderAdmin,'academic-catalogue':renderAcademicCatalogue,notifications:renderNotifications,integrations:renderIntegrations,settings:renderSettings};
+ const fn=map[page];if(fn)document.getElementById(`page-${page}`).innerHTML=fn();
+ updateRoleUI();
+ if(page==='academic-catalogue'&&window.CampusSphereAuth?.isLive()&&!data.academicCatalog.loaded)loadAcademicCatalogue();
+}
 function updateRoleUI(){
  const batchRole=activeBatchRole();
  document.getElementById('topName').textContent=data.name;
@@ -447,7 +476,16 @@ document.addEventListener('click',async e=>{
  if(act==='copy-batch-code'){const code=action.dataset.code||'';if(code&&navigator.clipboard?.writeText){navigator.clipboard.writeText(code).then(()=>toast('Invite code copied.')).catch(()=>toast('Invite code: '+code))}else toast('Invite code: '+code)}
  if(act==='submit-batch-announcement')publishBatchAnnouncement();
  if(act==='delete-task'){if(window.CampusSphereAuth?.isLive()){try{await window.CampusSphereAuth.deleteTask(id)}catch(err){return toast(err.message)}}data.tasks=data.tasks.filter(t=>String(t.id)!==String(id));persist();renderPage('tasks');toast('Task deleted.')}
- if(act==='save-profile'){const v=getVal('profileName');if(v)data.name=v;persist();updateRoleUI();renderPage('profile');toast('Profile updated.')}
+ if(act==='save-profile'){
+  const v=getVal('profileName');
+  if(!v)return toast('Enter your display name.');
+  if(window.CampusSphereAuth?.isLive()){
+   try{data.profile=await window.CampusSphereAuth.updateProfile({fullName:v});data.name=data.profile.fullName}
+   catch(err){return toast(err.message)}
+  }else data.name=v;
+  persist();updateRoleUI();renderPage('profile');
+  toast(window.CampusSphereAuth?.isLive()?'Your profile name was saved.':'Demo profile updated.');
+ }
  if(act==='reset-announcement')resetAnnouncement();
  if(act==='preview-announcement'){updateAnnouncementPreview();toast('Announcement preview refreshed.')}
  if(act==='demo-upload')modal(`<div class="modal-head"><h2>Add a demo file record</h2><button class="close-btn" onclick="closeModal()">×</button></div><p class="muted small">This records a sample file name only. No file is transferred to cloud storage in this preview.</p><div class="field"><label>File name</label><input id="demoFileName" placeholder="e.g. Lab_Report.pdf"></div><div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="addDemoFile()">Add record</button></div>`);
@@ -643,6 +681,7 @@ async function deleteStudyGroup(groupId){
 
 window.addEventListener('campussphere:authenticated',async function(event){
  const profile=event.detail&&event.detail.profile;if(!profile)return;
+ data.profile=profile;
  data.name=profile.fullName||data.name;data.studentId=profile.studentId||data.studentId;data.department=profile.department||data.department;data.semester=profile.semester||data.semester;
  const role=String(profile.role||'STUDENT').toUpperCase();data.role=(role==='PLATFORM_ADMIN'||role==='DEPARTMENT_ADMIN')?'admin':'student';
  if(window.CampusSphereAuth?.isLive()){
