@@ -61,12 +61,14 @@ data.materials = (data.materials||[]).map(m=>({...m, communityId:m.communityId||
 data.selectedLibraryCourse ||= 'all';
 data.academicCatalog ||= {universities:[],departments:[],programs:[],terms:[],courses:[],offerings:[],enrollments:[],departmentId:null,termId:null,loaded:false};
 data.personalFiles ||= [];
+data.personalFileUsage ||= null;
 data.personalFilesLoaded = false;
 data.personalFilesLoading = false;
 data.personalFilesError = null;
 function persist(){
  const snapshot={...data};
  delete snapshot.personalFiles;
+ delete snapshot.personalFileUsage;
  delete snapshot.personalFilesLoaded;
  delete snapshot.personalFilesLoading;
  delete snapshot.personalFilesError;
@@ -167,14 +169,20 @@ function renderCalendar(){
 function renderFiles(){
  if(window.CampusSphereAuth?.isLive()){
   const files=data.personalFiles||[];
-  const total=files.reduce((sum,file)=>sum+(Number(file.sizeBytes)||0),0);
+  const fallbackUsed=files.reduce((sum,file)=>sum+(Number(file.sizeBytes)||0),0);
+  const usage=data.personalFileUsage||{};
+  const total=Number(usage.usedBytes??fallbackUsed);
+  const quota=Number(usage.quotaBytes)||250*1024*1024;
+  const available=Math.max(0,Number(usage.availableBytes??(quota-total)));
+  const percent=Math.max(0,Math.min(100,Number(usage.usagePercent??(total*100/quota))));
   const rows=files.map(file=>'<div class="material-row"><div class="bullet-icon">▤</div><div class="row-main"><strong>'+esc(file.fileName)+'</strong><span>'+esc(file.category)+' · '+esc(formatBytes(Number(file.sizeBytes)||0))+' · '+esc(new Date(file.createdAt).toLocaleDateString())+'</span>'+(file.description?'<span>'+esc(file.description)+'</span>':'')+'</div><span class="tag">'+esc((file.mimeType||'FILE').split('/').pop().toUpperCase())+'</span><button class="btn btn-light" data-action="download-personal-file" data-id="'+esc(file.id)+'">Download</button><button class="action-link" data-action="delete-personal-file" data-id="'+esc(file.id)+'">Delete</button></div>').join('');
   const status=data.personalFilesLoading?'<div class="empty-state">Loading your private files…</div>':data.personalFilesError?'<div class="notice-box">Private file storage is not available yet: '+esc(data.personalFilesError)+' <button class="btn btn-light" data-action="refresh-personal-files">Retry</button></div>':'';
-  return heading('My Files','Private files stored in your personal CampusSphere account.','<button class="btn btn-light" data-action="refresh-personal-files">↻ Refresh</button>'+(data.personalFilesLoaded&&!data.personalFilesError?'<button class="btn btn-primary" data-action="add-personal-file">↑ Upload file</button>':'<button class="btn btn-primary" disabled title="Private file storage is not ready on the backend yet">↑ Upload file</button>'))
-   +'<div class="grid stats-grid">'+stat(files.length,'Personal files','▤')+stat(formatBytes(total),'Storage used','▦','blue')+stat('25 MB','Maximum per file','⬆','green')+stat('Private','Access','⌑','orange')+'</div>'
+  const meter='<div class="storage-quota"><div class="panel-head"><strong>Personal storage</strong><span>'+esc(formatBytes(total))+' of '+esc(formatBytes(quota))+' used</span></div><div class="storage-quota-track" role="progressbar" aria-label="Personal storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(percent)+'"><div class="storage-quota-fill" style="width:'+percent.toFixed(1)+'%"></div></div><div class="panel-head"><span class="small muted">'+percent.toFixed(1)+'% used</span><span class="small muted">'+esc(formatBytes(available))+' available</span></div></div>';
+  return heading('My Files','Private files stored in your personal CampusSphere account.','<button class="btn btn-light" data-action="refresh-personal-files">↻ Refresh</button>'+(data.personalFilesLoaded&&!data.personalFilesError&&available>0?'<button class="btn btn-primary" data-action="add-personal-file">↑ Upload file</button>':'<button class="btn btn-primary" disabled title="Storage is full or private storage is not ready">↑ Upload file</button>'))
+   +'<div class="grid stats-grid">'+stat(files.length,'Personal files','▤')+stat(formatBytes(total),'Storage used','▦','blue')+stat(formatBytes(available),'Available','⬆','green')+stat('25 MB','Maximum per file','⌑','orange')+'</div>'
    +(status||'')
-   +'<div class="panel"><div class="panel-head"><h3 class="panel-title">Private documents</h3><span class="tag">Only you can access these files</span></div>'+(rows||(!data.personalFilesLoading&&!data.personalFilesError?'<div class="empty-state">No personal files yet. Upload lecture notes, assignments, reports or reference documents to your private workspace.</div>':''))+'</div>'
-   +'<div class="notice-box" style="margin-top:12px">Files are stored in a private bucket. Downloads use short-lived signed links. Supported formats include PDF, Office documents, images, text files and ZIP archives. Maximum 25 MB per file.</div>';
+   +'<div class="panel">'+meter+'<div class="panel-head"><h3 class="panel-title">Private documents</h3><span class="tag">Only you can access these files</span></div>'+(rows||(!data.personalFilesLoading&&!data.personalFilesError?'<div class="empty-state">No personal files yet. Upload lecture notes, assignments, reports or reference documents to your private workspace.</div>':''))+'</div>'
+   +'<div class="notice-box" style="margin-top:12px">Files are stored in a private bucket. Downloads use short-lived signed links. Supported formats include PDF, Office documents, images, text files and ZIP archives. Maximum 25 MB per file and 250 MiB total per account.</div>';
  }
  return `${heading('My Files','Your private academic documents and Drive links.',`<button class="btn btn-primary" data-action="demo-upload">↑ Add file</button>`)}<div class="notice-box" style="margin-bottom:14px">Demo mode: file records can be added for preview, but actual cloud upload is not connected.</div><div class="panel"><div class="panel-head"><h3 class="panel-title">Personal documents</h3><span class="tag">Private workspace</span></div>${data.files.map(f=>`<div class="material-row"><div class="bullet-icon">▤</div><div class="row-main"><strong>${esc(f.name)}</strong><span>${esc(f.size)} · Added ${esc(f.date)}</span></div><button class="action-link" data-action="delete-file" data-id="${f.id}">Remove</button></div>`).join('')||'<div class="empty-state">No personal files added in this preview.</div>'}</div>`;
 }
@@ -203,8 +211,12 @@ async function loadPersonalFiles(){
  const page=document.getElementById('page-files');
  if(page&&page.classList.contains('active'))page.innerHTML=renderFiles();
  try{
-  const files=await window.CampusSphereAuth.listPersonalFiles();
-  data.personalFiles=Array.isArray(files)?files:[];
+  const results=await Promise.all([
+   window.CampusSphereAuth.listPersonalFiles(),
+   window.CampusSphereAuth.getPersonalFileUsage()
+  ]);
+  data.personalFiles=Array.isArray(results[0])?results[0]:[];
+  data.personalFileUsage=results[1]||null;
   data.personalFilesLoaded=true;
  }catch(err){
   data.personalFilesError=err.message||'Could not load private files.';
@@ -214,7 +226,7 @@ async function loadPersonalFiles(){
  }
 }
 function showPersonalFileModal(){
- modal('<div class="modal-head"><h2>Upload a personal file</h2><button class="close-btn" onclick="closeModal()">×</button></div><p class="muted small">Files are private to your account. Maximum file size: 25 MB.</p><form id="personalFileForm"><div class="form-grid"><div class="field full"><label>Choose file</label><input id="personalFileInput" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.txt,.zip" required></div><div class="field"><label>Category</label><select id="personalFileCategory"><option>Personal Document</option><option>Lecture Notes</option><option>Assignment</option><option>Lab Report</option><option>Project Resource</option><option>Reference</option><option>Other</option></select></div><div class="field full"><label>Description (optional)</label><textarea id="personalFileDescription" maxlength="2000" placeholder="Add a short description"></textarea></div></div><div class="form-actions"><button class="btn btn-outline" type="button" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="personalFileSubmit" type="submit">Upload privately</button></div></form>');
+ modal('<div class="modal-head"><h2>Upload a personal file</h2><button class="close-btn" onclick="closeModal()">×</button></div><p class="muted small">Files are private to your account. Maximum file size: 25 MB. Total account storage: 250 MiB.</p><form id="personalFileForm"><div class="form-grid"><div class="field full"><label>Choose file</label><input id="personalFileInput" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.txt,.zip" required></div><div class="field"><label>Category</label><select id="personalFileCategory"><option>Personal Document</option><option>Lecture Notes</option><option>Assignment</option><option>Lab Report</option><option>Project Resource</option><option>Reference</option><option>Other</option></select></div><div class="field full"><label>Description (optional)</label><textarea id="personalFileDescription" maxlength="2000" placeholder="Add a short description"></textarea></div></div><div class="form-actions"><button class="btn btn-outline" type="button" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="personalFileSubmit" type="submit">Upload privately</button></div></form>');
 }
 async function uploadPersonalFile(event){
  event?.preventDefault();
@@ -222,6 +234,9 @@ async function uploadPersonalFile(event){
  const input=document.getElementById('personalFileInput'),file=input?.files?.[0];
  if(!file)return toast('Choose a file to upload.');
  if(file.size<=0||file.size>25*1024*1024)return toast('Choose a file between 1 byte and 25 MB.');
+ const quota=Number(data.personalFileUsage?.quotaBytes)||250*1024*1024;
+ const available=Number(data.personalFileUsage?.availableBytes??(quota-(Number(data.personalFileUsage?.usedBytes)||0)));
+ if(file.size>available)return toast('This file exceeds your remaining personal storage. Delete older files or choose a smaller file.');
  const mimeType=personalFileMime(file);
  if(!mimeType)return toast('This file type is not supported.');
  const ownerId=window.CampusSphereAuth.userId();
@@ -262,8 +277,8 @@ async function deletePersonalFile(id){
  try{
   await window.CampusSphereAuth.removePersonalFileObject(file.storagePath);
   await window.CampusSphereAuth.deletePersonalFile(id);
-  data.personalFiles=data.personalFiles.filter(item=>String(item.id)!==String(id));
-  renderPage('files');toast('Personal file deleted.');
+  data.personalFilesLoaded=false;await loadPersonalFiles();
+  toast('Personal file deleted.');
  }catch(err){toast(err.message||'The file could not be deleted.')}
 }
 function renderCourses(){
