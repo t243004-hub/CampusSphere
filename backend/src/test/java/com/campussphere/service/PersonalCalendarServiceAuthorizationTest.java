@@ -54,8 +54,13 @@ class PersonalCalendarServiceAuthorizationTest {
 
     @Test
     void userCannotUpdateAnotherAccountsEvent() {
-        when(jdbc.update(org.mockito.ArgumentMatchers.contains("WHERE id = ? AND user_id = ?"),
-                eq(EVENT_ID), eq(USER_ID))).thenReturn(0);
+        when(jdbc.update(
+                org.mockito.ArgumentMatchers.contains("WHERE id = ? AND user_id = ?"),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), eq(EVENT_ID), eq(USER_ID)
+        )).thenReturn(0);
         PersonalCalendarEventRequest request = new PersonalCalendarEventRequest(
                 "Exam preparation", "Study plan", LocalDate.of(2026, 12, 25),
                 LocalTime.of(9, 0), LocalTime.of(10, 0), "", "STUDY");
