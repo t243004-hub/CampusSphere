@@ -23,9 +23,9 @@ Updated: December 21, 2026
 | Google Drive | Not configured | OAuth connection and authorised account linking are not configured |
 | Telegram | Not configured | Bot account linking and delivery are not configured |
 
-## Academic catalogue release under validation
+## Academic catalogue — LIVE (V10 and V12)
 
-Pull request [#19](https://github.com/t243004-hub/CampusSphere/pull/19) adds the next academic foundation. It has a separate feature branch and is not considered live until CI, merge and Render deployment are verified.
+The academic catalogue is deployed to production. Flyway V10 adds university, department, program, term, course, offering and course-enrollment records, links official batch communities to academic terms, and enables department-scoped administration. V12 hardens administrator assignments so free-text registration fields cannot grant privileges.
 
 Planned in V10:
 - University and department records.
@@ -59,6 +59,14 @@ V10 was exercised in a transaction that was rolled back against the current data
 - Google OAuth and Telegram bot credentials are not configured. No client secrets are stored in browser code or Git.
 - Personal cloud file storage, study-group attachments, moderation tools and multi-account end-to-end accessibility testing remain additional release work.
 
+## Latest deployment verification
+
+- Render deployment `dep-dck897u1egvs73dr9b50` on commit `429b90faef2ff0071317a3c72ec0e0d6cde9c4ec` is `live`.
+- Startup log confirmed Spring Boot started successfully and the platform reported the service live.
+- Flyway V10, V11 and V12 all recorded `success=true` on December 21, 2026.
+- GitHub Actions frontend syntax, Java 26 backend tests and Docker validation on main all completed successfully.
+- The `personal-files` bucket is verified private with a 25 MiB limit and owner-scoped Storage RLS policies.
+
 ## Deployment endpoints
 
 - Frontend: https://t243004-hub.github.io/CampusSphere/
@@ -66,13 +74,9 @@ V10 was exercised in a transaction that was rolled back against the current data
 - Repository: https://github.com/t243004-hub/CampusSphere
 
 
-## Personal file storage release under validation
+## Personal file storage — LIVE (V11)
 
-PR #20 adds a private `personal-files` Supabase Storage bucket and `personal_files` metadata table. Files are stored under a path scoped to the authenticated user's UUID; only that account may list metadata, upload, sign a download URL or delete its own object. The file limit is 25 MiB per file and the backend enforces category, MIME type, filename and exact owner-scoped path validation.
-
-The frontend My Files page uses the Supabase user's authenticated storage session, does not store file binaries or metadata in browser localStorage, and removes an uploaded object if metadata registration fails.
-
-Migration V11 was run together with V10 inside a transaction and rolled back successfully. This is a dry-run only. V11 has not been installed in production.
+PR #20 has been merged and deployed. Flyway V11 created the private `personal-files` Storage bucket and `personal_files` metadata table. Files are stored under the authenticated user's UUID path; only that account may list metadata, upload, create a 60-second signed download URL or delete its own object. The per-file limit is 25 MiB. The frontend My Files page uses the authenticated Supabase session and never stores private file metadata in browser localStorage.
 
  
 V12 also removes direct authenticated INSERT/UPDATE/DELETE privileges on `academic_department_admins`; only the platform-administrator-checked database procedures can assign or revoke department-admin scope.
