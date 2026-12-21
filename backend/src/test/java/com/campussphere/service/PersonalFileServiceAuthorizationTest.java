@@ -84,4 +84,20 @@ class PersonalFileServiceAuthorizationTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
     }
+
+    @Test
+    void unsafeFileNamesCannotEscapeThePersonalStorageFolder() {
+        PersonalFileRequest request = new PersonalFileRequest(
+                FILE_ID, "../escape.pdf", "application/pdf", 1024L,
+                "Personal Document", "",
+                STUDENT_ID + "/" + FILE_ID + "/../escape.pdf"
+        );
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.create(jwt, request)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+    }
 }
