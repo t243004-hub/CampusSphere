@@ -97,6 +97,18 @@
     deleteTask: function (id) {
       return apiRequest("/api/tasks/" + encodeURIComponent(id), { method: "DELETE" });
     },
+    listPersonalCalendarEvents: function () {
+      return apiRequest("/api/calendar/events");
+    },
+    createPersonalCalendarEvent: function (event) {
+      return apiRequest("/api/calendar/events", { method: "POST", body: JSON.stringify(event) });
+    },
+    updatePersonalCalendarEvent: function (id, event) {
+      return apiRequest("/api/calendar/events/" + encodeURIComponent(id), { method: "PUT", body: JSON.stringify(event) });
+    },
+    deletePersonalCalendarEvent: function (id) {
+      return apiRequest("/api/calendar/events/" + encodeURIComponent(id), { method: "DELETE" });
+    },
     listNotifications: function () { return apiRequest("/api/notifications"); },
     markNotificationRead: function (id) {
       return apiRequest("/api/notifications/" + encodeURIComponent(id) + "/read", { method: "PATCH" });
