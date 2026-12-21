@@ -126,7 +126,7 @@ public class AcademicService {
         try {
             jdbc.queryForObject(
                     "SELECT app_private.assign_academic_department_admin(?, ?)",
-                    Object.class, departmentId, request.userId());
+                    Boolean.class, departmentId, request.userId());
         } catch (DataIntegrityViolationException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "The department or target account is invalid for administrator assignment.");
@@ -391,7 +391,7 @@ public class AcademicService {
     @Transactional
     public void dropEnrollment(Jwt jwt, UUID offeringId) {
         prepare(jwt);
-        jdbc.queryForObject("SELECT app_private.drop_academic_course(?)", Object.class, offeringId);
+        jdbc.queryForObject("SELECT app_private.drop_academic_course(?)", Boolean.class, offeringId);
     }
 
     @Transactional
