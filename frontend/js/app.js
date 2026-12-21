@@ -424,17 +424,52 @@ window.joinBatchFromModal=async function(){
  if(!code)return toast('Enter an invite code.');
  try{const joined=await window.CampusSphereAuth.joinBatch(code);await refreshLiveBatchData(joined.id);closeModal();renderPage('batch-community');toast('You joined '+joined.name+'.')}catch(err){toast(err.message)}
 };
-function showBatchAnnouncementModal(){
- if(!canManageBatch())return toast('Only the appointed CR or ACR can publish batch announcements.');
- modal(`<div class="modal-head"><h2>Publish batch announcement</h2><button class="close-btn" onclick="closeModal()">×</button></div>
- <div class="form-grid"><div class="field full"><label>Title</label><input id="batchAnnTitle" maxlength="180" placeholder="e.g. Class test on Linear Block Codes"></div><div class="field"><label>Type</label><select id="batchAnnType"><option>General</option><option>Class</option><option>Class Test</option><option>Exam</option><option>Assignment</option><option>Deadline</option><option>Meeting</option></select></div><div class="field"><label>Topic (optional)</label><input id="batchAnnTopic" maxlength="180" placeholder="Topic or course"></div><div class="field"><label>Event date (optional)</label><input id="batchAnnDate" type="date"></div><div class="field"><label>Start time (optional)</label><input id="batchAnnStart" type="time"></div><div class="field"><label>End time (optional)</label><input id="batchAnnEnd" type="time"></div><div class="field full"><label>Syllabus / scope (optional)</label><textarea id="batchAnnSyllabus" maxlength="4000"></textarea></div><div class="field full"><label>Details</label><textarea id="batchAnnDetails" maxlength="5000" placeholder="Add instructions or details for your batch..."></textarea></div></div>
- <div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="publishBatchAnnouncement()">Publish</button></div>`);
+function showBatchAnnouncementModal(announcementId=null){
+ if(!canManageBatch())return toast('Only an appointed CR/ACR or authorized administrator can manage batch announcements.');
+ const existing=announcementId?(data.batchAnnouncements||[]).find(a=>String(a.id)===String(announcementId)):null;
+ if(announcementId&&!existing)return toast('Announcement not found. Refresh the batch and try again.');
+ window.batchAnnouncementEditingId=existing?existing.id:null;
+ const value=field=>esc(existing?.[field]??'');
+ const types=['General','Class','Class Test','Exam','Assignment','Deadline','Meeting'];
+ if(existing?.announcementType&&!types.includes(existing.announcementType))types.push(existing.announcementType);
+ const selectedType=existing?.announcementType||'General';
+ modal('<div class="modal-head"><h2>'+(existing?'Edit batch announcement':'Publish batch announcement')+'</h2><button class="close-btn" onclick="closeModal()">×</button></div>'+
+ '<div class="form-grid"><div class="field full"><label>Title</label><input id="batchAnnTitle" maxlength="180" value="'+value('title')+'" placeholder="e.g. Class test on Linear Block Codes"></div>'+
+ '<div class="field"><label>Type</label><select id="batchAnnType">'+types.map(t=>'<option value="'+esc(t)+'" '+(t===selectedType?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></div>'+
+ '<div class="field"><label>Topic (optional)</label><input id="batchAnnTopic" maxlength="180" value="'+value('topic')+'" placeholder="Topic or course"></div>'+
+ '<div class="field"><label>Event date (optional)</label><input id="batchAnnDate" type="date" value="'+value('eventDate')+'"></div>'+
+ '<div class="field"><label>Start time (optional)</label><input id="batchAnnStart" type="time" value="'+value('startTime').slice(0,5)+'"></div>'+
+ '<div class="field"><label>End time (optional)</label><input id="batchAnnEnd" type="time" value="'+value('endTime').slice(0,5)+'"></div>'+
+ '<div class="field full"><label>Syllabus / scope (optional)</label><textarea id="batchAnnSyllabus" maxlength="4000">'+value('syllabus')+'</textarea></div>'+
+ '<div class="field full"><label>Details</label><textarea id="batchAnnDetails" maxlength="5000" placeholder="Add instructions or details for your batch...">'+value('details')+'</textarea></div></div>'+
+ '<div class="form-actions"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="publishBatchAnnouncement()">'+(existing?'Save changes':'Publish')+'</button></div>');
 }
 window.publishBatchAnnouncement=async function(){
  if(!data.activeBatch)return toast('Select a batch community first.');
+ if(!canManageBatch())return toast('You are not authorized to manage announcements in this batch.');
  const payload={title:getVal('batchAnnTitle'),announcementType:getVal('batchAnnType'),topic:getVal('batchAnnTopic'),eventDate:getVal('batchAnnDate')||null,startTime:getVal('batchAnnStart')||null,endTime:getVal('batchAnnEnd')||null,syllabus:getVal('batchAnnSyllabus'),details:getVal('batchAnnDetails')};
  if(!payload.title)return toast('Enter an announcement title.');
- try{await window.CampusSphereAuth.createBatchAnnouncement(data.activeBatch.id,payload);await refreshLiveBatchData(data.activeBatch.id);closeModal();renderPage('batch-community');toast('Batch announcement published.')}catch(err){toast(err.message)}
+ try{
+  const editingId=window.batchAnnouncementEditingId;
+  if(editingId)await window.CampusSphereAuth.updateBatchAnnouncement(data.activeBatch.id,editingId,payload);
+  else await window.CampusSphereAuth.createBatchAnnouncement(data.activeBatch.id,payload);
+  await refreshLiveBatchData(data.activeBatch.id);
+  window.batchAnnouncementEditingId=null;
+  closeModal();renderPage('batch-community');
+  toast(editingId?'Announcement updated.':'Batch announcement published.');
+ }catch(err){toast(err.message)}
+};
+window.cancelBatchAnnouncement=async function(announcementId){
+ if(!data.activeBatch||!canManageBatch())return toast('You are not authorized to manage announcements in this batch.');
+ const item=(data.batchAnnouncements||[]).find(a=>String(a.id)===String(announcementId));
+ if(!item)return toast('Announcement not found. Refresh the batch and try again.');
+ if(!confirm('Cancel "'+item.title+'"? It will remain visible as cancelled, but will no longer appear as an upcoming calendar event.'))return;
+ try{
+  await window.CampusSphereAuth.cancelBatchAnnouncement(data.activeBatch.id,announcementId);
+  await refreshLiveBatchData(data.activeBatch.id);
+  renderPage('batch-community');
+  toast('Announcement cancelled.');
+ }catch(err){toast(err.message)}
 };
 function showLiveBatchStaffModal(){
  if(!canAssignBatchRoles())return toast('Only a platform or department administrator can appoint CR/ACR roles.');
@@ -767,6 +802,8 @@ document.addEventListener('click',async e=>{
   if(act==='manage-batch-staff')showBatchStaffModal();
  if(act==='create-batch')showBatchCreateModal();
  if(act==='create-batch-announcement')showBatchAnnouncementModal();
+ if(act==='edit-batch-announcement'&&window.CampusSphereAuth?.isLive())showBatchAnnouncementModal(id);
+ if(act==='cancel-batch-announcement'&&window.CampusSphereAuth?.isLive())cancelBatchAnnouncement(id);
  if(act==='copy-batch-code'){const code=action.dataset.code||'';if(code&&navigator.clipboard?.writeText){navigator.clipboard.writeText(code).then(()=>toast('Invite code copied.')).catch(()=>toast('Invite code: '+code))}else toast('Invite code: '+code)}
  if(act==='submit-batch-announcement')publishBatchAnnouncement();
  if(act==='delete-task'){if(window.CampusSphereAuth?.isLive()){try{await window.CampusSphereAuth.deleteTask(id)}catch(err){return toast(err.message)}}data.tasks=data.tasks.filter(t=>String(t.id)!==String(id));persist();renderPage('tasks');toast('Task deleted.')}
