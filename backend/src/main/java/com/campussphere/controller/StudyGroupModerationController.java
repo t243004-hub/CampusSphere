@@ -1,6 +1,7 @@
 package com.campussphere.controller;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.campussphere.model.StudyGroupReportDecisionRequest;
@@ -28,9 +29,11 @@ public class StudyGroupModerationController {
 
     @PostMapping("/posts/{postId}/reports")
     @ResponseStatus(HttpStatus.CREATED)
-    public void report(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID groupId,
-                       @PathVariable UUID postId, @Valid @RequestBody StudyGroupReportRequest request) {
+    public Map<String, String> report(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID groupId,
+                                       @PathVariable UUID postId,
+                                       @Valid @RequestBody StudyGroupReportRequest request) {
         moderation.report(jwt, groupId, postId, request);
+        return Map.of("status", "reported");
     }
 
     @GetMapping("/reports")
@@ -40,10 +43,11 @@ public class StudyGroupModerationController {
     }
 
     @PatchMapping("/reports/{reportId}")
-    public void decide(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID groupId,
-                       @PathVariable UUID reportId,
-                       @Valid @RequestBody StudyGroupReportDecisionRequest request) {
+    public Map<String, String> decide(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID groupId,
+                                       @PathVariable UUID reportId,
+                                       @Valid @RequestBody StudyGroupReportDecisionRequest request) {
         moderation.decide(jwt, groupId, reportId, request);
+        return Map.of("status", "updated");
     }
 
     @DeleteMapping("/posts/{postId}")
