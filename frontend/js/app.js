@@ -280,8 +280,11 @@ function renderGroups(){
   const cards=groups.map(g=>{
    const typeLabel=g.groupType==='PROJECT'?'Project Group':g.groupType==='EXAM_PREPARATION'?'Exam Preparation':'Study Group';
    const privateGroup=g.visibility==='INVITE_ONLY';
+   const canModerate=studyGroupIsModerator(g);
    const action=g.memberRole==='NOT_JOINED'
-    ? '<button class="btn btn-primary" data-action="group-join" data-id="'+esc(g.id)+'">Join group</button>'
+    ? (canModerate
+       ? '<button class="btn btn-light" data-action="group-open" data-id="'+esc(g.id)+'">Moderate group</button>'
+       : '<button class="btn btn-primary" data-action="group-join" data-id="'+esc(g.id)+'">Join group</button>')
     : '<button class="btn btn-light" data-action="group-open" data-id="'+esc(g.id)+'">Open discussions</button>';
    const invite=g.inviteCode?'<div class="small muted" style="margin-top:8px">Invite code: <strong>'+esc(g.inviteCode)+'</strong></div>':'';
    return '<div class="panel"><div class="panel-head"><span class="tag">'+esc(typeLabel)+'</span><span class="tag '+(privateGroup?'orange':'green')+'">'+(privateGroup?'Invite only':'Open to batch')+'</span></div><h3 class="panel-title">'+esc(g.name)+'</h3><p class="muted small">'+esc(g.description||'No description provided.')+'</p><div class="panel-head" style="margin-top:12px"><span class="small muted">'+g.memberCount+' members · '+esc(g.memberRole)+'</span>'+action+'</div>'+invite+'</div>';
@@ -1029,11 +1032,12 @@ async function openStudyGroup(groupId){
   ]);
   const currentUser=window.CampusSphereAuth.userId();
   const moderator=studyGroupIsModerator(group);
+  const canParticipate=group.memberRole!=='NOT_JOINED';
   const postHtml=posts.map((post,index)=>{
    const replies=(comments[index]||[]).map(comment=>{
     return '<div class="group-comment"><div class="panel-head"><strong>'+esc(comment.authorName||'Member')+'</strong><span class="small muted">'+esc((comment.createdAt||'').slice(0,16).replace('T',' '))+'</span></div>'+
      '<p>'+esc(comment.body)+'</p><div class="group-inline-actions">'+
-     '<button class="action-link" data-action="group-report" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'" data-comment-id="'+esc(comment.id)+'">Report reply</button>'+
+     (canParticipate?'<button class="action-link" data-action="group-report" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'" data-comment-id="'+esc(comment.id)+'">Report reply</button>':'')+
      (moderator?'<button class="action-link danger-link" data-action="group-comment-remove" data-id="'+esc(comment.id)+'" data-post-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Remove</button>':'')+
      '</div></div>';
    }).join('');
@@ -1048,8 +1052,8 @@ async function openStudyGroup(groupId){
     '<p>'+esc(post.content)+'</p>'+
     (files?'<div class="group-attachments"><div class="small muted">Attachments</div>'+files+'</div>':'')+
     '<div class="group-comments">'+(replies||'<span class="small muted">No replies yet.</span>')+'</div>'+
-    '<div class="group-inline-actions"><button class="action-link" data-action="group-add-comment" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Reply</button>'+
-    '<button class="action-link" data-action="group-report" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Report post</button>'+
+    '<div class="group-inline-actions">'+
+    (canParticipate?'<button class="action-link" data-action="group-add-comment" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Reply</button><button class="action-link" data-action="group-report" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Report post</button>':'')+
     (moderator?'<button class="action-link danger-link" data-action="group-post-remove" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Remove post</button>':'')+
     '</div></article>';
   }).join('');
@@ -1059,13 +1063,12 @@ async function openStudyGroup(groupId){
   const owner=group.memberRole==='OWNER';
   const moderationButton=moderator?'<button class="btn btn-outline" style="margin-top:12px;width:100%" data-action="group-moderation" data-id="'+esc(groupId)+'">Moderation queue</button>':'';
   modal('<div class="modal-head"><div><h2>'+esc(group.name)+'</h2><span class="small muted">'+esc(group.description||'')+'</span></div><button class="close-btn" onclick="closeModal()">×</button></div>'+
-   '<div class="group-thread"><div class="group-thread-main"><div class="field"><label>Start a discussion</label><textarea id="groupPostContent" maxlength="4000" placeholder="Share a question, idea or study update..."></textarea></div>'+
-   '<div class="field"><label>Attach files (optional)</label><input id="groupPostFiles" type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.txt,.zip"><span class="hint">PDF, Office files, PNG/JPG, text or ZIP · up to 10 MB per file.</span></div>'+
-   '<div class="form-actions"><button class="btn btn-primary" onclick="submitGroupPost(\''+esc(groupId)+'\')">Publish post</button></div>'+
+   '<div class="group-thread"><div class="group-thread-main">'+
+   (canParticipate?'<div class="field"><label>Start a discussion</label><textarea id="groupPostContent" maxlength="4000" placeholder="Share a question, idea or study update..."></textarea></div><div class="field"><label>Attach files (optional)</label><input id="groupPostFiles" type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.txt,.zip"><span class="hint">PDF, Office files, PNG/JPG, text or ZIP · up to 10 MB per file.</span></div><div class="form-actions"><button class="btn btn-primary" onclick="submitGroupPost(\''+esc(groupId)+'\')">Publish post</button></div>':'<div class="notice-box">Moderator view: review discussions and member reports. Join this group to post or reply.')+'</div>'+
    (postHtml||'<div class="empty-state">No posts yet. Start the first discussion.</div>')+'</div><aside class="group-thread-side"><span class="tag green">'+group.memberCount+' members</span><h3>Members</h3>'+memberHtml+
    (group.inviteCode?'<div class="notice-box" style="margin-top:12px">Invite code: <strong>'+esc(group.inviteCode)+'</strong></div>':'')+
    moderationButton+
-   (owner?'<button class="btn btn-outline" style="margin-top:12px;width:100%" data-action="group-delete" data-id="'+esc(groupId)+'">Delete group</button>':'<button class="btn btn-outline" style="margin-top:12px;width:100%" data-action="group-leave" data-id="'+esc(groupId)+'">Leave group</button>')+
+   (owner?'<button class="btn btn-outline" style="margin-top:12px;width:100%" data-action="group-delete" data-id="'+esc(groupId)+'">Delete group</button>':(group.memberRole==='MEMBER'?'<button class="btn btn-outline" style="margin-top:12px;width:100%" data-action="group-leave" data-id="'+esc(groupId)+'">Leave group</button>':''))+
    '</aside></div>');
  }catch(err){toast(err.message)}
 }
