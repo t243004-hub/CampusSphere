@@ -4,7 +4,7 @@ This document describes the currently deployed collaboration model and the acade
 
 ## Identity and permissions
 
-- `student_profiles`: authenticated account identity, display name, student ID, department, semester and server-controlled global role.
+- `student_profiles`: authenticated account identity, display name, registration-supplied student ID, department and semester (unverified until institutionally confirmed), and a server-controlled global role. These free-text fields are not used to grant privileges.
 - `batch_communities`: semester/batch workspace, invite code, creator and active state.
 - `batch_memberships`: per-batch STUDENT, CR or ACR role and membership state.
 - `academic_department_admins` (V10): explicit department-to-administrator assignments. A department administrator is scoped to mapped departments.
