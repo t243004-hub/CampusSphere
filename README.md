@@ -30,7 +30,7 @@ The currently verified production release is V12:
 
 The following releases have been merged and passed GitHub validation, but are not considered live until Render deploys the current main commit and Flyway records the migrations in production:
 
-- Study-group file attachments, member reports and moderation queue (V13).
+- Study-group file attachments, member reports and moderation queue (V13), hardened by a Storage-level five-object-per-post cap and real-object registration checks (V16).
 - Per-account personal storage quota of 250 MiB, enforced at the Storage upload boundary and metadata registration (V14).
 - Private personal calendar events with create, edit and delete (V15).
 - CR/ACR and authorised administrator editing and cancellation of batch announcements (no new migration).
@@ -52,7 +52,7 @@ See:
 
 ## Remaining configuration and release work
 
-- Verify production rollout of V13–V15 and exercise the new workflows with separate student and moderator accounts.
+- Verify production rollout of V13–V16 and exercise the new workflows with separate student and moderator accounts.
 - Establish the first PLATFORM_ADMIN through a university-approved process and populate verified institutional/course data.
 - Configure Google Drive OAuth and Telegram only after approved credentials and account-linking decisions are available.
 - Complete multi-account end-to-end, accessibility and mobile-device testing.
