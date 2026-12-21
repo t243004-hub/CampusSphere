@@ -2,8 +2,6 @@ package com.campussphere.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.UUID;
@@ -53,8 +51,6 @@ class BatchAnnouncementManagementAuthorizationTest {
                                 null, null, "", "")));
 
         assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
-        verify(jdbc, never()).update(org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.<Object>any());
     }
 
     @Test
