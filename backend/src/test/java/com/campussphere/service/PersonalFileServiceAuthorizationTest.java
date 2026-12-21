@@ -51,7 +51,7 @@ class PersonalFileServiceAuthorizationTest {
     void usageIsScopedToTheAuthenticatedStudent() {
         PersonalFileUsageResponse expected =
                 new PersonalFileUsageResponse(2, 1024L, 262144000L, 262142976L, 0.0);
-        when(jdbc.queryForObject(anyString(), any(RowMapper.class), eq(STUDENT_ID)))
+        when(jdbc.queryForObject(anyString(), any(RowMapper.class)))
                 .thenReturn(expected);
 
         PersonalFileUsageResponse result = service.usage(jwt);
@@ -60,8 +60,8 @@ class PersonalFileServiceAuthorizationTest {
         assertEquals(expected, result);
         verify(rlsContext).apply(STUDENT_ID);
         verify(jdbc).queryForObject(
-                org.mockito.ArgumentMatchers.contains("WHERE owner_id = ?"),
-                any(RowMapper.class), eq(STUDENT_ID));
+                org.mockito.ArgumentMatchers.contains("app_private.get_personal_storage_usage()"),
+                any(RowMapper.class));
     }
 
     @Test
