@@ -378,3 +378,86 @@ USING (id = (SELECT auth.uid()))
 WITH CHECK (id = (SELECT auth.uid()));
 GRANT UPDATE (full_name) ON public.student_profiles TO authenticated;
 
+
+-- Department administrator assignment is a privileged operation. The function
+-- validates the caller in the database and never trusts client-supplied role claims.
+CREATE OR REPLACE FUNCTION app_private.assign_academic_department_admin(
+    p_department_id uuid,
+    p_user_id uuid
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+    IF (SELECT auth.uid()) IS NULL OR NOT app_private.is_academic_platform_admin() THEN
+        RAISE EXCEPTION 'Only a platform administrator can assign department administrators'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.academic_departments
+        WHERE id = p_department_id AND is_active = true
+    ) THEN
+        RAISE EXCEPTION 'Academic department not found or inactive'
+            USING ERRCODE = '23503';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.student_profiles
+        WHERE id = p_user_id AND role IN ('STUDENT', 'DEPARTMENT_ADMIN')
+    ) THEN
+        RAISE EXCEPTION 'Target account cannot be assigned as a department administrator'
+            USING ERRCODE = '23514';
+    END IF;
+
+    UPDATE public.student_profiles
+       SET role = 'DEPARTMENT_ADMIN', updated_at = now()
+     WHERE id = p_user_id;
+
+    INSERT INTO public.academic_department_admins
+        (department_id, user_id, assigned_by, is_active)
+    VALUES (p_department_id, p_user_id, (SELECT auth.uid()), true)
+    ON CONFLICT (department_id, user_id)
+    DO UPDATE SET assigned_by = EXCLUDED.assigned_by, is_active = true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION app_private.revoke_academic_department_admin(
+    p_department_id uuid,
+    p_user_id uuid
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+    IF (SELECT auth.uid()) IS NULL OR NOT app_private.is_academic_platform_admin() THEN
+        RAISE EXCEPTION 'Only a platform administrator can revoke department administrators'
+            USING ERRCODE = '42501';
+    END IF;
+
+    DELETE FROM public.academic_department_admins
+     WHERE department_id = p_department_id AND user_id = p_user_id;
+
+    UPDATE public.student_profiles
+       SET role = 'STUDENT', updated_at = now()
+     WHERE id = p_user_id
+       AND role = 'DEPARTMENT_ADMIN'
+       AND NOT EXISTS (
+           SELECT 1 FROM public.academic_department_admins
+           WHERE user_id = p_user_id AND is_active = true
+       );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION app_private.assign_academic_department_admin(uuid, uuid)
+    FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION app_private.revoke_academic_department_admin(uuid, uuid)
+    FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION app_private.assign_academic_department_admin(uuid, uuid)
+    TO authenticated;
+GRANT EXECUTE ON FUNCTION app_private.revoke_academic_department_admin(uuid, uuid)
+    TO authenticated;
