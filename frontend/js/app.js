@@ -1031,11 +1031,10 @@ async function openStudyGroup(groupId){
   const moderator=studyGroupIsModerator(group);
   const postHtml=posts.map((post,index)=>{
    const replies=(comments[index]||[]).map(comment=>{
-    const own=String(comment.authorId)===String(currentUser);
     return '<div class="group-comment"><div class="panel-head"><strong>'+esc(comment.authorName||'Member')+'</strong><span class="small muted">'+esc((comment.createdAt||'').slice(0,16).replace('T',' '))+'</span></div>'+
      '<p>'+esc(comment.body)+'</p><div class="group-inline-actions">'+
      '<button class="action-link" data-action="group-report" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'" data-comment-id="'+esc(comment.id)+'">Report reply</button>'+
-     ((own||moderator)?'<button class="action-link danger-link" data-action="group-comment-remove" data-id="'+esc(comment.id)+'" data-post-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Remove</button>':'')+
+     (moderator?'<button class="action-link danger-link" data-action="group-comment-remove" data-id="'+esc(comment.id)+'" data-post-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Remove</button>':'')+
      '</div></div>';
    }).join('');
    const files=(attachments[index]||[]).map(file=>{
@@ -1045,14 +1044,13 @@ async function openStudyGroup(groupId){
      (canDelete?'<button class="action-link danger-link" data-action="group-attachment-delete" data-id="'+esc(file.id)+'" data-group-id="'+esc(groupId)+'" data-path="'+esc(file.storagePath)+'">Remove</button>':'')+
      '</div>';
    }).join('');
-   const postOwn=String(post.authorId)===String(currentUser);
    return '<article class="group-post"><div class="panel-head"><strong>'+esc(post.authorName||'Member')+'</strong><span class="small muted">'+esc((post.createdAt||'').slice(0,16).replace('T',' '))+'</span></div>'+
     '<p>'+esc(post.content)+'</p>'+
     (files?'<div class="group-attachments"><div class="small muted">Attachments</div>'+files+'</div>':'')+
     '<div class="group-comments">'+(replies||'<span class="small muted">No replies yet.</span>')+'</div>'+
     '<div class="group-inline-actions"><button class="action-link" data-action="group-add-comment" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Reply</button>'+
     '<button class="action-link" data-action="group-report" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Report post</button>'+
-    ((postOwn||moderator)?'<button class="action-link danger-link" data-action="group-post-remove" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Remove post</button>':'')+
+    (moderator?'<button class="action-link danger-link" data-action="group-post-remove" data-id="'+esc(post.id)+'" data-group-id="'+esc(groupId)+'">Remove post</button>':'')+
     '</div></article>';
   }).join('');
   const memberHtml=members.map(member=>
@@ -1076,6 +1074,7 @@ window.submitGroupPost=async function(groupId){
  const input=document.getElementById('groupPostFiles');
  const files=input&&input.files?Array.from(input.files):[];
  if(!content)return toast('Write a post first.');
+ if(files.length>5)return toast('A discussion post can contain up to five attachments.');
  for(const file of files){
   if(file.size<=0||file.size>10*1024*1024)return toast('Each attachment must be between 1 byte and 10 MB.');
   if(!studyGroupAttachmentMime(file))return toast('One or more selected file types are not supported.');
