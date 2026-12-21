@@ -163,7 +163,7 @@ function renderCalendar(){
    const extra=(e.syllabus?'<span>'+esc(e.syllabus)+'</span>':'')+(e.details?'<span>'+esc(e.details)+'</span>':'');
    return '<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(when)+' · '+esc(time)+' · '+esc(e.announcementType)+'</span>'+extra+'</div><span class="tag '+(String(e.eventDate)>=today?'blue':'muted')+'">'+(String(e.eventDate)>=today?'Upcoming':'Past')+'</span>'+batchAnnouncementActions(e)+'</div>';
   }).join('');
-  const upcomingRows=upcoming.map(function(e){return '<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(e.eventDate)+' · '+esc(e.startTime||'Time not specified')+'</span></div><span class="tag blue">'+esc(e.announcementType)+'</span></div>'}).join('');
+  const upcomingRows=upcoming.map(function(e){return '<div class="event-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(e.title)+'</strong><span>'+esc(e.eventDate)+' · '+esc(e.startTime||'Time not specified')+'</span></div><span class="tag blue">'+esc(e.announcementType)+'</span>'+batchAnnouncementActions(e)+'</div>'}).join('');
   return heading('Academic Calendar',data.activeBatch?'Events and deadlines published to '+data.activeBatch.name+'.':'Join a batch community to receive academic events.')+'<div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">Upcoming events</h3><span class="tag">'+upcoming.length+'</span></div>'+(upcomingRows||'<div class="empty-state">No upcoming batch events have been posted.</div>')+'</div><div class="panel"><div class="panel-head"><h3 class="panel-title">All published events</h3><span class="tag">'+events.length+'</span></div>'+(rows||'<div class="empty-state">Announcements with event dates will appear here.</div>')+'</div></div>';
  }
  const events=[...data.announcements.filter(a=>a.status!=='Cancelled'),...data.events];
@@ -450,12 +450,13 @@ window.publishBatchAnnouncement=async function(){
  const payload={title:getVal('batchAnnTitle'),announcementType:getVal('batchAnnType'),topic:getVal('batchAnnTopic'),eventDate:getVal('batchAnnDate')||null,startTime:getVal('batchAnnStart')||null,endTime:getVal('batchAnnEnd')||null,syllabus:getVal('batchAnnSyllabus'),details:getVal('batchAnnDetails')};
  if(!payload.title)return toast('Enter an announcement title.');
  try{
+  const currentPage=document.querySelector('.page.active')?.id?.replace('page-','')||'batch-community';
   const editingId=window.batchAnnouncementEditingId;
   if(editingId)await window.CampusSphereAuth.updateBatchAnnouncement(data.activeBatch.id,editingId,payload);
   else await window.CampusSphereAuth.createBatchAnnouncement(data.activeBatch.id,payload);
   await refreshLiveBatchData(data.activeBatch.id);
   window.batchAnnouncementEditingId=null;
-  closeModal();renderPage('batch-community');
+  closeModal();renderPage(currentPage);
   toast(editingId?'Announcement updated.':'Batch announcement published.');
  }catch(err){toast(err.message)}
 };
@@ -465,9 +466,10 @@ window.cancelBatchAnnouncement=async function(announcementId){
  if(!item)return toast('Announcement not found. Refresh the batch and try again.');
  if(!confirm('Cancel "'+item.title+'"? It will remain visible as cancelled, but will no longer appear as an upcoming calendar event.'))return;
  try{
+  const currentPage=document.querySelector('.page.active')?.id?.replace('page-','')||'batch-community';
   await window.CampusSphereAuth.cancelBatchAnnouncement(data.activeBatch.id,announcementId);
   await refreshLiveBatchData(data.activeBatch.id);
-  renderPage('batch-community');
+  renderPage(currentPage);
   toast('Announcement cancelled.');
  }catch(err){toast(err.message)}
 };
