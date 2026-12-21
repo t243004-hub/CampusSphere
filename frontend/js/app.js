@@ -601,7 +601,94 @@ document.addEventListener('click',async e=>{
  if(act==='copy-batch-code'){const code=action.dataset.code||'';if(code&&navigator.clipboard?.writeText){navigator.clipboard.writeText(code).then(()=>toast('Invite code copied.')).catch(()=>toast('Invite code: '+code))}else toast('Invite code: '+code)}
  if(act==='submit-batch-announcement')publishBatchAnnouncement();
  if(act==='delete-task'){if(window.CampusSphereAuth?.isLive()){try{await window.CampusSphereAuth.deleteTask(id)}catch(err){return toast(err.message)}}data.tasks=data.tasks.filter(t=>String(t.id)!==String(id));persist();renderPage('tasks');toast('Task deleted.')}
- if(act==='save-profile'){
+ 
+ if(act==='refresh-academic-catalogue'){data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId,data.academicCatalog.termId)}
+ if(act==='add-academic-university')showAcademicUniversityModal();
+ if(act==='add-academic-department')showAcademicDepartmentModal();
+ if(act==='add-academic-program')showAcademicProgramModal();
+ if(act==='add-academic-term')showAcademicTermModal();
+ if(act==='add-academic-course')showAcademicCourseModal();
+ if(act==='add-academic-offering')showAcademicOfferingModal();
+ if(act==='create-official-community')showOfficialCommunityModal();
+ if(act==='assign-department-admin')showDepartmentAdminModal();
+ if(act==='academic-save-university'){
+  const name=getVal('academicName'),slug=getVal('academicSlug');
+  if(!name||!slug)return toast('Enter the university name and URL slug.');
+  try{await window.CampusSphereAuth.createAcademicUniversity({name:name,slug:slug,countryCode:getVal('academicCountry')||'BD'});closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue();toast('University added.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='academic-save-department'){
+  const name=getVal('academicTitle'),code=getVal('academicCode'),universityId=getVal('academicUniversityId');
+  if(!name||!code)return toast('Enter the department name and code.');
+  try{await window.CampusSphereAuth.createAcademicDepartment({universityId:universityId,name:name,code:code,description:getVal('academicDescription')});closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue();toast('Department added.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='academic-save-program'){
+  const name=getVal('academicTitle'),code=getVal('academicCode');
+  if(!name||!code||!data.academicCatalog.departmentId)return toast('Enter the program details.');
+  try{await window.CampusSphereAuth.createAcademicProgram({departmentId:data.academicCatalog.departmentId,name:name,code:code,degreeLevel:getVal('academicDegree'),durationSemesters:Number(getVal('academicDuration'))||null});closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId);toast('Academic program added.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='academic-save-term'){
+  const year=getVal('academicYear'),term=getVal('academicTermName');
+  if(!year||!term||!data.academicCatalog.departmentId)return toast('Enter the academic year and term name.');
+  try{await window.CampusSphereAuth.createAcademicTerm({
+   departmentId:data.academicCatalog.departmentId,programId:getVal('academicProgramId')||null,
+   academicYear:year,termName:term,semesterNumber:Number(getVal('academicSemesterNumber'))||null,
+   startsOn:getVal('academicStartsOn')||null,endsOn:getVal('academicEndsOn')||null,status:getVal('academicTermStatus')
+  });closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId);toast('Academic term added.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='academic-save-course'){
+  const title=getVal('academicTitle'),code=getVal('academicCode');
+  if(!title||!code||!data.academicCatalog.departmentId)return toast('Enter the course code and title.');
+  try{await window.CampusSphereAuth.createAcademicCourse({
+   departmentId:data.academicCatalog.departmentId,code:code,title:title,
+   credits:Number(getVal('academicCredits'))||0,description:getVal('academicDescription')
+  });closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId);toast('Course added to the catalogue.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='academic-save-offering'){
+  const courseId=getVal('academicOfferingCourse'),termId=getVal('academicOfferingTerm');
+  if(!courseId||!termId)return toast('Select a course and academic term.');
+  try{await window.CampusSphereAuth.createAcademicOffering({
+   academicTermId:termId,courseId:courseId,sectionCode:getVal('academicSection')||'A',
+   instructorName:getVal('academicInstructor'),capacity:Number(getVal('academicCapacity'))||null
+  });closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId,termId);toast('Course offering created and linked to the official batch when available.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='academic-save-official-community'){
+  const name=getVal('academicCommunityName');
+  if(!name||!data.academicCatalog.termId)return toast('Enter a community name.');
+  try{
+   const batch=await window.CampusSphereAuth.createOfficialBatchCommunity(data.academicCatalog.termId,{name:name,description:getVal('academicCommunityDescription')});
+   await refreshLiveBatchData(batch.id);
+   closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId,data.academicCatalog.termId);
+   toast('Official batch community created. Invite code: '+batch.inviteCode);
+  }catch(err){toast(err.message)}
+ }
+ if(act==='academic-save-department-admin'){
+  const userId=getVal('academicAdminUserId');
+  if(!userId||!data.academicCatalog.departmentId)return toast('Enter an account user ID.');
+  try{await window.CampusSphereAuth.assignDepartmentAdministrator(data.academicCatalog.departmentId,userId);closeModal();data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId);toast('Department administrator assigned.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='revoke-department-admin'){
+  if(!confirm('Revoke this department administrator assignment?'))return;
+  try{await window.CampusSphereAuth.revokeDepartmentAdministrator(data.academicCatalog.departmentId,id);data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId);toast('Department administrator assignment revoked.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='enroll-academic-offering'){
+  if(!data.activeBatch||!data.activeBatch.official)return toast('Join the matching official batch community before enrolling.');
+  try{await window.CampusSphereAuth.enrollAcademicCourse(id,data.activeBatch.id);data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId,data.academicCatalog.termId);toast('Course enrollment saved.')}
+  catch(err){toast(err.message)}
+ }
+ if(act==='drop-academic-enrollment'){
+  if(!confirm('Drop this course enrollment?'))return;
+  try{await window.CampusSphereAuth.dropAcademicCourse(id);data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId,data.academicCatalog.termId);toast('Course enrollment dropped.')}
+  catch(err){toast(err.message)}
+ }
+if(act==='save-profile'){
   const v=getVal('profileName');
   if(!v)return toast('Enter your display name.');
   if(window.CampusSphereAuth?.isLive()){
