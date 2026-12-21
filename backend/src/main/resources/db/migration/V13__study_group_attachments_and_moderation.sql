@@ -67,13 +67,14 @@ ALTER TABLE public.study_group_attachments ENABLE ROW LEVEL SECURITY;
 CREATE POLICY study_group_attachments_select_members
 ON public.study_group_attachments FOR SELECT TO authenticated
 USING (
-    (app_private.is_study_group_member(group_id)
-     AND EXISTS (
-        SELECT 1 FROM public.study_group_posts post
-        WHERE post.id = study_group_attachments.post_id
-          AND post.group_id = study_group_attachments.group_id
-          AND post.moderation_status = 'VISIBLE'
-     ))
+    uploader_id = (SELECT auth.uid())
+    OR (app_private.is_study_group_member(group_id)
+        AND EXISTS (
+            SELECT 1 FROM public.study_group_posts post
+            WHERE post.id = study_group_attachments.post_id
+              AND post.group_id = study_group_attachments.group_id
+              AND post.moderation_status = 'VISIBLE'
+        ))
     OR app_private.can_manage_study_group(group_id)
 );
 
@@ -99,6 +100,37 @@ USING (
 
 REVOKE ALL ON TABLE public.study_group_attachments FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, DELETE ON TABLE public.study_group_attachments TO authenticated;
+
+-- Only group owners/batch administrators may change moderation metadata.
+CREATE OR REPLACE FUNCTION app_private.guard_study_group_moderation_fields()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+BEGIN
+    IF NEW.moderation_status IS DISTINCT FROM OLD.moderation_status
+       OR NEW.moderated_by IS DISTINCT FROM OLD.moderated_by
+       OR NEW.moderated_at IS DISTINCT FROM OLD.moderated_at
+       OR NEW.moderation_note IS DISTINCT FROM OLD.moderation_note THEN
+        IF NOT app_private.can_manage_study_group(OLD.group_id) THEN
+            RAISE EXCEPTION 'Only a group moderator can change moderation metadata'
+                USING ERRCODE = '42501';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$;
+
+REVOKE ALL ON FUNCTION app_private.guard_study_group_moderation_fields() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER trg_guard_study_group_post_moderation
+BEFORE UPDATE ON public.study_group_posts
+FOR EACH ROW EXECUTE FUNCTION app_private.guard_study_group_moderation_fields();
+
+CREATE TRIGGER trg_guard_study_group_comment_moderation
+BEFORE UPDATE ON public.study_group_comments
+FOR EACH ROW EXECUTE FUNCTION app_private.guard_study_group_moderation_fields();
 
 CREATE TABLE public.study_group_reports (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
