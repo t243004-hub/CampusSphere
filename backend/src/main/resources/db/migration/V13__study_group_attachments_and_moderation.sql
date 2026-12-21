@@ -107,7 +107,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $trigger$
 BEGIN
     IF NEW.moderation_status IS DISTINCT FROM OLD.moderation_status
        OR NEW.moderated_by IS DISTINCT FROM OLD.moderated_by
@@ -120,7 +120,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$;
+$trigger$;
 
 REVOKE ALL ON FUNCTION app_private.guard_study_group_moderation_fields() FROM PUBLIC, anon, authenticated;
 
