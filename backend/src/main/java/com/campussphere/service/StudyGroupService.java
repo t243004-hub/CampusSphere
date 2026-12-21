@@ -216,7 +216,7 @@ public class StudyGroupService {
                 FROM public.study_group_posts post
                 LEFT JOIN app_private.batch_member_profiles profile
                   ON profile.batch_id = post.batch_id AND profile.user_id = post.author_id
-                WHERE post.group_id = ?
+                WHERE post.group_id = ? AND post.moderation_status = 'VISIBLE'
                 ORDER BY post.created_at DESC
                 LIMIT 100
                 """, POST_MAPPER, groupId);
@@ -251,6 +251,10 @@ public class StudyGroupService {
                 LEFT JOIN app_private.batch_member_profiles profile
                   ON profile.batch_id = comment.batch_id AND profile.user_id = comment.author_id
                 WHERE comment.group_id = ? AND comment.post_id = ?
+                  AND comment.moderation_status = 'VISIBLE'
+                  AND EXISTS (SELECT 1 FROM public.study_group_posts post
+                              WHERE post.id = comment.post_id AND post.group_id = comment.group_id
+                                AND post.moderation_status = 'VISIBLE')
                 ORDER BY comment.created_at
                 """, COMMENT_MAPPER, groupId, postId);
     }
@@ -352,7 +356,7 @@ public class StudyGroupService {
     }
 
     private void requirePost(UUID groupId, UUID postId) {
-        Integer count = jdbc.queryForObject("SELECT count(*) FROM public.study_group_posts WHERE id = ? AND group_id = ?",
+        Integer count = jdbc.queryForObject("SELECT count(*) FROM public.study_group_posts WHERE id = ? AND group_id = ? AND moderation_status = 'VISIBLE'",
                 Integer.class, postId, groupId);
         if (count == null || count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Post not found.");
     }
