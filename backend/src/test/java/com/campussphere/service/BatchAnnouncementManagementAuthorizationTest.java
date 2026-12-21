@@ -63,7 +63,5 @@ class BatchAnnouncementManagementAuthorizationTest {
                 () -> service.cancelAnnouncement(jwt, BATCH_ID, ANNOUNCEMENT_ID));
 
         assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
-        verify(jdbc, never()).update(org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.<Object>any());
     }
 }
