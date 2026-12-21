@@ -27,7 +27,7 @@ The catalogue and personal file features are now in production. V10–V12 are in
 
 1. Establish the first PLATFORM_ADMIN through a university-approved process and populate verified institution/course data.
 2. Add study-group attachments and moderation.
-3. Complete personal cloud files, quotas and safe upload/download workflows.
+3. Add aggregate personal-storage quota accounting and administration; private per-file upload/download/delete is already live.
 4. Add announcement edit/cancel and personal calendar management.
 5. Configure Google Drive OAuth and Telegram integrations only after credentials and account-linking approval are available.
 6. Complete multi-account end-to-end, mobile, accessibility and security testing.
