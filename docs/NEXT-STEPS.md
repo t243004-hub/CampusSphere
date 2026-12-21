@@ -1,37 +1,43 @@
-# CampusSphere — Development Roadmap
+# CampusSphere — Release Roadmap
 
-## Live foundation already deployed
+## Deployed foundation
 
-- Supabase email/password authentication and Spring Security JWT validation.
-- Personal notes and tasks with PostgreSQL RLS.
-- Semester batch communities, invitation codes and member directory.
-- Batch-scoped CR/ACR roles and protected announcement publishing.
-- Course-wise batch materials, private file storage and Save to My Notes.
-- Storage path validation corrected in Flyway V5.
+- Supabase authentication and Spring Boot JWT validation.
+- PostgreSQL personal notes and tasks.
+- Batch communities, invite codes, member directory and CR/ACR appointments.
+- Course-wise shared materials, private Storage and Save to My Notes.
+- Batch announcements, calendar/feed and personal notifications.
+- Persistent study groups and discussions with batch-membership enforcement.
+- Administrator-only batch audit trail (V9).
 
-## Current implementation wave
+## Current release: university academic catalogue
 
-1. Implement persistent study groups scoped to the selected semester batch.
-2. Support open and invite-only joining, owner controls, discussion posts and replies.
-3. Validate membership isolation with backend tests and Supabase RLS checks.
+PR #19 prepares:
+1. Universities and departments.
+2. Department-scoped administrator assignments.
+3. Programs, terms, courses and course offerings.
+4. Official semester communities linked to academic terms.
+5. Student course enrollment with capacity validation.
+6. Profile display-name updates without exposing academic or privileged fields.
+7. Student/admin catalogue workspace.
 
-## Remaining product work
+The code has passed frontend syntax validation and Java backend tests. Docker image validation and deployment are still required before it can be called production-ready. V10 was syntax/compatibility checked in a rolled-back transaction; the production schema is still V9.
 
-1. University, department, academic term, course offering and student enrollment catalogue.
-2. Course-specific CR/ACR assignments and course-level permissions.
-3. Announcement edit/cancel workflow and a dedicated personal calendar.
-4. Study group file sharing and attachment moderation.
-5. Personal cloud file storage, quotas, signed URLs and file safety scanning.
-6. Administrative audit log for role appointments, announcements and moderation.
-7. Personal notification preferences, delivery logs and scheduled reminders.
-8. Google Drive OAuth and server-side token storage.
-9. Telegram account linking and notification delivery.
-10. Multi-account end-to-end tests, accessibility and responsive-device testing.
+## Remaining release work after V10
 
-## Security and release rules
+1. Establish the first PLATFORM_ADMIN through a university-approved process and populate verified institution/course data.
+2. Add study-group attachments and moderation.
+3. Complete personal cloud files, quotas and safe upload/download workflows.
+4. Add announcement edit/cancel and personal calendar management.
+5. Configure Google Drive OAuth and Telegram integrations only after credentials and account-linking approval are available.
+6. Complete multi-account end-to-end, mobile, accessibility and security testing.
+7. Enable Supabase leaked-password protection and review the remaining security advisories.
+8. Run a controlled student pilot before general launch.
+
+## Release rules
 
 - Never promote a student to PLATFORM_ADMIN or DEPARTMENT_ADMIN automatically.
-- Keep service-role keys, database credentials, Telegram tokens and OAuth secrets out of browser code and Git.
-- Use a university-approved process to establish the first administrator.
-- Use fictional test accounts until authorization and student-data handling have been approved.
-- Apply schema changes only through forward Flyway migrations; never edit an installed migration.
+- Never invent official university, department, course or academic-term records.
+- Keep service-role keys, database credentials, bot tokens and OAuth secrets out of browser code and Git.
+- Apply schema changes through forward Flyway migrations only.
+- Do not call a feature live until the migration, backend deployment and frontend release have been checked.
