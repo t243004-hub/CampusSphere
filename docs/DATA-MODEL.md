@@ -49,7 +49,7 @@ This document describes the currently deployed collaboration model and the acade
 
 - Public-schema tables have row-level security and narrowly scoped grants.
 - Database policies and server-side services enforce the same authorisation boundaries.
-- A student's self-service profile update is limited to `full_name`; student ID, department, semester and role cannot be self-assigned.
+- A student's self-service profile update is limited to `full_name`. Student ID, department and semester may be self-declared at registration but are not treated as verified authority; role and department-admin scope are controlled by authorised database procedures.
 - Department administrators can manage only departments explicitly assigned to them. Platform administrators manage university-wide setup and administrator assignments.
 - A former batch member loses access to batch materials and study-group content.
 - Invite-only study groups are hidden unless the exact invite code or existing membership is validated.
