@@ -56,7 +56,7 @@ public class StudyGroupAttachmentService {
     public List<StudyGroupAttachmentResponse> list(Jwt jwt, UUID groupId, UUID postId) {
         UUID userId = authenticatedUser(jwt);
         rlsContext.apply(userId);
-        requireGroupMember(groupId);
+        requireGroupMemberOrManager(groupId);
         requireVisiblePost(groupId, postId);
         return jdbc.query("""
                 SELECT id, group_id, post_id, uploader_id, file_name,
@@ -181,6 +181,16 @@ public class StudyGroupAttachmentService {
                 "SELECT app_private.is_study_group_member(?)", Boolean.class, groupId);
         if (!Boolean.TRUE.equals(allowed)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Join this study group to access attachments.");
+        }
+    }
+
+    private void requireGroupMemberOrManager(UUID groupId) {
+        Boolean allowed = jdbc.queryForObject(
+                "SELECT app_private.is_study_group_member(?) OR app_private.can_manage_study_group(?)",
+                Boolean.class, groupId, groupId);
+        if (!Boolean.TRUE.equals(allowed)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Join this study group or hold a batch moderation role to view attachments.");
         }
     }
 
