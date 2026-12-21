@@ -121,8 +121,8 @@ function renderProfile(){
    <div class="form-actions"><button class="btn btn-primary" data-action="save-profile">Save display name</button></div>
   </div>
   <div class="panel"><h3 class="panel-title">Academic identity</h3>
-   <p class="muted small">Student ID, department, semester and account permissions are assigned through authorised university administration. They cannot be changed from the student profile form.</p>
-   <div class="notice-box">${verified?'Your profile is linked to an authenticated CampusSphere account.':'This is a local demo profile. Sign in to use your verified student account.'}</div>
+   <p class="muted small">Student ID, department and semester may be entered during registration and are not treated as verified university records. Official administrator access comes only from an explicit authorised department assignment. Only your display name can be edited here.</p>
+   <div class="notice-box">${verified?'Your account is authenticated. Your academic registration details still require institutional verification.':'This is a local demo profile. Sign in to access your account.'}</div>
   </div>
  </div>`;
 }
