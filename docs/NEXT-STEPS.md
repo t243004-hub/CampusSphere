@@ -46,3 +46,6 @@ The code has passed frontend syntax validation and Java backend tests. Docker im
 ## Personal file storage (V11)
 
 PR #20 prepares a real My Files workflow using Supabase's private Storage bucket. The frontend uploads directly with the signed-in user's Supabase session, registers metadata through the backend, downloads with short-lived signed links and deletes the object plus metadata. Database, object and backend ownership checks must all pass before production release. The migration has been dry-run together with V10 in a rolled-back transaction, not installed in production.
+
+
+The V12 follow-on migration further closes direct table-write access for department-administrator assignments. It is included with the V11 private-file feature PR so the full catalogue security boundary can be deployed in sequence.
