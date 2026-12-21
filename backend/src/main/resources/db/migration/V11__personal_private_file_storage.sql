@@ -31,8 +31,9 @@ CREATE TABLE public.personal_files (
     CONSTRAINT uq_personal_files_owner_id UNIQUE (owner_id, id),
     CONSTRAINT ck_personal_files_name CHECK (
         length(trim(file_name)) BETWEEN 1 AND 255
-        AND file_name !~ '[/\\\\]'
-        AND file_name !~ '\\.\\.'
+        AND position('/' IN file_name) = 0
+        AND position(chr(92) IN file_name) = 0
+        AND position('..' IN file_name) = 0
     ),
     CONSTRAINT ck_personal_files_path CHECK (
         storage_path = owner_id::text || '/' || id::text || '/' || file_name
