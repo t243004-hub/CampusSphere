@@ -98,3 +98,55 @@ REVOKE ALL ON FUNCTION app_private.can_access_study_group_attachment(text, text)
     FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION app_private.can_access_study_group_attachment(text, text)
     TO authenticated;
+
+
+-- Direct authenticated INSERTs into attachment metadata must point to a real
+-- private Storage object owned by the same uploader, not merely a well-formed path.
+CREATE OR REPLACE FUNCTION app_private.has_study_group_attachment_object(
+    p_path text,
+    p_owner uuid,
+    p_size_bytes bigint
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $attachment_object$
+    SELECT p_owner = (SELECT auth.uid())
+       AND p_size_bytes > 0
+       AND p_size_bytes <= 10485760
+       AND EXISTS (
+            SELECT 1
+            FROM storage.objects object_record
+            WHERE object_record.bucket_id = 'study-group-files'
+              AND object_record.name = p_path
+              AND object_record.owner_id = p_owner::text
+              AND CASE
+                    WHEN COALESCE(object_record.metadata->>'size', '') ~ '^[0-9]+$'
+                    THEN (object_record.metadata->>'size')::bigint = p_size_bytes
+                    ELSE false
+                  END
+       );
+$attachment_object$;
+
+REVOKE ALL ON FUNCTION app_private.has_study_group_attachment_object(text, uuid, bigint)
+    FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION app_private.has_study_group_attachment_object(text, uuid, bigint)
+    TO authenticated;
+
+DROP POLICY IF EXISTS study_group_attachments_insert_members
+    ON public.study_group_attachments;
+CREATE POLICY study_group_attachments_insert_members
+ON public.study_group_attachments FOR INSERT TO authenticated
+WITH CHECK (
+    uploader_id = (SELECT auth.uid())
+    AND app_private.is_study_group_member(group_id)
+    AND app_private.has_study_group_attachment_object(storage_path, uploader_id, size_bytes)
+    AND EXISTS (
+        SELECT 1 FROM public.study_group_posts post
+        WHERE post.id = study_group_attachments.post_id
+          AND post.group_id = study_group_attachments.group_id
+          AND post.moderation_status = 'VISIBLE'
+    )
+);
