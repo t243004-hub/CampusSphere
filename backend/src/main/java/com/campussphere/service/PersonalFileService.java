@@ -81,10 +81,8 @@ public class PersonalFileService {
         UUID ownerId = authenticatedUser(jwt);
         rlsContext.apply(ownerId);
         return jdbc.queryForObject("""
-                SELECT count(*)::bigint AS file_count,
-                       COALESCE(sum(size_bytes), 0)::bigint AS used_bytes
-                FROM public.personal_files
-                WHERE owner_id = ?
+                SELECT file_count, used_bytes
+                FROM app_private.get_personal_storage_usage()
                 """, (rs, rowNum) -> {
                     long fileCount = rs.getLong("file_count");
                     long usedBytes = rs.getLong("used_bytes");
@@ -93,7 +91,7 @@ public class PersonalFileService {
                             Math.round(usedBytes * 1000.0 / MAX_USER_STORAGE_SIZE) / 10.0);
                     return new PersonalFileUsageResponse(fileCount, usedBytes,
                             MAX_USER_STORAGE_SIZE, availableBytes, usagePercent);
-                }, ownerId);
+                });
     }
 
     @Transactional
