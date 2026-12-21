@@ -1,5 +1,6 @@
 package com.campussphere.service;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
@@ -38,13 +39,27 @@ class StudyGroupAttachmentServiceAuthorizationTest {
 
     @Test
     void nonMemberCannotListAttachments() {
-        when(jdbc.queryForObject("SELECT app_private.is_study_group_member(?)", Boolean.class, GROUP_ID))
-                .thenReturn(false);
+        when(jdbc.queryForObject(
+                "SELECT app_private.is_study_group_member(?) OR app_private.can_manage_study_group(?)",
+                Boolean.class, GROUP_ID, GROUP_ID)).thenReturn(false);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
                 () -> service.list(jwt, GROUP_ID, POST_ID));
 
         assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+    }
+
+    @Test
+    void batchModeratorCanListAttachmentsWithoutGroupMembership() {
+        when(jdbc.queryForObject(
+                "SELECT app_private.is_study_group_member(?) OR app_private.can_manage_study_group(?)",
+                Boolean.class, GROUP_ID, GROUP_ID)).thenReturn(true);
+        when(jdbc.queryForObject("""
+                SELECT count(*) FROM public.study_group_posts
+                WHERE id = ? AND group_id = ? AND moderation_status = 'VISIBLE'
+                """, Integer.class, POST_ID, GROUP_ID)).thenReturn(1);
+
+        assertDoesNotThrow(() -> service.list(jwt, GROUP_ID, POST_ID));
     }
 
     @Test
