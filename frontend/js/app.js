@@ -60,6 +60,10 @@ data.batchDataLoaded = false;
 data.materials = (data.materials||[]).map(m=>({...m, communityId:m.communityId||data.batchCommunity.id, semester:m.semester||data.batchCommunity.semester, blobKey:m.blobKey||null}));
 data.selectedLibraryCourse ||= 'all';
 data.academicCatalog ||= {universities:[],departments:[],programs:[],terms:[],courses:[],offerings:[],enrollments:[],departmentId:null,termId:null,loaded:false};
+data.personalFiles ||= [];
+data.personalFilesLoaded = false;
+data.personalFilesLoading = false;
+data.personalFilesError = null;
 function persist(){localStorage.setItem(KEY,JSON.stringify(data))}
 // Local preview files are kept in IndexedDB (not LocalStorage) so PDFs and slides can be downloaded again.
 const FILE_DB='CampusSphereFiles', FILE_STORE='uploads';
@@ -155,10 +159,105 @@ function renderCalendar(){
 
 function renderFiles(){
  if(window.CampusSphereAuth?.isLive()){
-  return heading('My Files','Personal cloud-file storage is not enabled in the live account yet.')
-   +'<div class="panel"><div class="notice-box">Your private notes and saved course materials are available now. Personal file uploads, storage quotas and personal download management are still being prepared, so this page does not accept demo-only file records in live mode.</div><button class="btn btn-light" data-page="notes">Open My Notes</button><button class="btn btn-light" data-page="batch-community">Open course materials</button></div>';
+  const files=data.personalFiles||[];
+  const total=files.reduce((sum,file)=>sum+(Number(file.sizeBytes)||0),0);
+  const rows=files.map(file=>'<div class="material-row"><div class="bullet-icon">▤</div><div class="row-main"><strong>'+esc(file.fileName)+'</strong><span>'+esc(file.category)+' · '+esc(formatBytes(Number(file.sizeBytes)||0))+' · '+esc(new Date(file.createdAt).toLocaleDateString())+'</span>'+(file.description?'<span>'+esc(file.description)+'</span>':'')+'</div><span class="tag">'+esc((file.mimeType||'FILE').split('/').pop().toUpperCase())+'</span><button class="btn btn-light" data-action="download-personal-file" data-id="'+esc(file.id)+'">Download</button><button class="action-link" data-action="delete-personal-file" data-id="'+esc(file.id)+'">Delete</button></div>').join('');
+  const status=data.personalFilesLoading?'<div class="empty-state">Loading your private files…</div>':data.personalFilesError?'<div class="notice-box">Your files could not be loaded: '+esc(data.personalFilesError)+'</div>':'';
+  return heading('My Files','Private files stored in your personal CampusSphere account.','<button class="btn btn-light" data-action="refresh-personal-files">↻ Refresh</button><button class="btn btn-primary" data-action="add-personal-file">↑ Upload file</button>')
+   +'<div class="grid stats-grid">'+stat(files.length,'Personal files','▤')+stat(formatBytes(total),'Storage used','▦','blue')+stat('25 MB','Maximum per file','⬆','green')+stat('Private','Access','⌑','orange')+'</div>'
+   +(status||'')
+   +'<div class="panel"><div class="panel-head"><h3 class="panel-title">Private documents</h3><span class="tag">Only you can access these files</span></div>'+(rows||(!data.personalFilesLoading&&!data.personalFilesError?'<div class="empty-state">No personal files yet. Upload lecture notes, assignments, reports or reference documents to your private workspace.</div>':''))+'</div>'
+   +'<div class="notice-box" style="margin-top:12px">Files are stored in a private bucket. Downloads use short-lived signed links. Supported formats include PDF, Office documents, images, text files and ZIP archives. Maximum 25 MB per file.</div>';
  }
  return `${heading('My Files','Your private academic documents and Drive links.',`<button class="btn btn-primary" data-action="demo-upload">↑ Add file</button>`)}<div class="notice-box" style="margin-bottom:14px">Demo mode: file records can be added for preview, but actual cloud upload is not connected.</div><div class="panel"><div class="panel-head"><h3 class="panel-title">Personal documents</h3><span class="tag">Private workspace</span></div>${data.files.map(f=>`<div class="material-row"><div class="bullet-icon">▤</div><div class="row-main"><strong>${esc(f.name)}</strong><span>${esc(f.size)} · Added ${esc(f.date)}</span></div><button class="action-link" data-action="delete-file" data-id="${f.id}">Remove</button></div>`).join('')||'<div class="empty-state">No personal files added in this preview.</div>'}</div>`;
+}
+function personalFileMime(file){
+ const allowed=new Set(['application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','image/png','image/jpeg','text/plain','application/zip','application/x-zip-compressed']);
+ if(file.type&&allowed.has(file.type.toLowerCase()))return file.type.toLowerCase();
+ const ext=(file.name.split('.').pop()||'').toLowerCase();
+ const byExtension={pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',ppt:'application/vnd.ms-powerpoint',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',txt:'text/plain',zip:'application/zip'};
+ return byExtension[ext]||'';
+}
+function safePersonalFileName(name){
+ let value=String(name||'').normalize('NFKD').replace(/[^A-Za-z0-9 _.,'!&$@=;:+?()\\-]/g,'_').replace(/\\s+/g,'_').replace(/\\.\\.+/g,'.').replace(/^\\.+/,'');
+ value=value.slice(0,255);
+ return value||'personal-file';
+}
+function newPersonalFileUuid(){
+ if(window.crypto&&typeof window.crypto.randomUUID==='function')return window.crypto.randomUUID();
+ const bytes=new Uint8Array(16);window.crypto.getRandomValues(bytes);
+ bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+ const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+ return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+}
+async function loadPersonalFiles(){
+ if(!window.CampusSphereAuth?.isLive()||data.personalFilesLoading)return;
+ data.personalFilesLoading=true;data.personalFilesError=null;
+ const page=document.getElementById('page-files');
+ if(page&&page.classList.contains('active'))page.innerHTML=renderFiles();
+ try{
+  const files=await window.CampusSphereAuth.listPersonalFiles();
+  data.personalFiles=Array.isArray(files)?files:[];
+  data.personalFilesLoaded=true;
+ }catch(err){
+  data.personalFilesError=err.message||'Could not load private files.';
+ }finally{
+  data.personalFilesLoading=false;
+  if(page&&page.classList.contains('active'))page.innerHTML=renderFiles();
+ }
+}
+function showPersonalFileModal(){
+ modal('<div class="modal-head"><h2>Upload a personal file</h2><button class="close-btn" onclick="closeModal()">×</button></div><p class="muted small">Files are private to your account. Maximum file size: 25 MB.</p><form id="personalFileForm"><div class="form-grid"><div class="field full"><label>Choose file</label><input id="personalFileInput" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.txt,.zip" required></div><div class="field"><label>Category</label><select id="personalFileCategory"><option>Personal Document</option><option>Lecture Notes</option><option>Assignment</option><option>Lab Report</option><option>Project Resource</option><option>Reference</option><option>Other</option></select></div><div class="field full"><label>Description (optional)</label><textarea id="personalFileDescription" maxlength="2000" placeholder="Add a short description"></textarea></div></div><div class="form-actions"><button class="btn btn-outline" type="button" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="personalFileSubmit" type="submit">Upload privately</button></div></form>');
+}
+async function uploadPersonalFile(event){
+ event?.preventDefault();
+ if(!window.CampusSphereAuth?.isLive())return toast('Sign in to upload private files.');
+ const input=document.getElementById('personalFileInput'),file=input?.files?.[0];
+ if(!file)return toast('Choose a file to upload.');
+ if(file.size<=0||file.size>25*1024*1024)return toast('Choose a file between 1 byte and 25 MB.');
+ const mimeType=personalFileMime(file);
+ if(!mimeType)return toast('This file type is not supported.');
+ const ownerId=window.CampusSphereAuth.userId();
+ if(!ownerId)return toast('Your account session is unavailable. Sign in again.');
+ const id=newPersonalFileUuid(),fileName=safePersonalFileName(file.name);
+ const storagePath=ownerId+'/'+id+'/'+fileName;
+ const button=document.getElementById('personalFileSubmit');
+ if(button){button.disabled=true;button.textContent='Uploading…'}
+ let objectUploaded=false;
+ try{
+  await window.CampusSphereAuth.uploadPersonalFileObject(storagePath,file,mimeType);
+  objectUploaded=true;
+  await window.CampusSphereAuth.createPersonalFile({
+   id:id,fileName:fileName,mimeType:mimeType,sizeBytes:file.size,
+   category:getVal('personalFileCategory')||'Personal Document',
+   description:getVal('personalFileDescription')||'',storagePath:storagePath
+  });
+  closeModal();data.personalFilesLoaded=false;await loadPersonalFiles();
+  toast('Private file uploaded successfully.');
+ }catch(err){
+  if(objectUploaded){try{await window.CampusSphereAuth.removePersonalFileObject(storagePath)}catch(cleanupError){/* Keep the original failure visible; the orphan remains owner-scoped. */}}
+  if(button){button.disabled=false;button.textContent='Upload privately'}
+  toast(err.message||'File upload failed.');
+ }
+}
+async function downloadPersonalFile(id){
+ const file=(data.personalFiles||[]).find(item=>String(item.id)===String(id));
+ if(!file)return toast('The personal file record was not found.');
+ try{
+  const url=await window.CampusSphereAuth.downloadPersonalFileUrl(file.storagePath);
+  const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.download=file.fileName;document.body.append(link);link.click();link.remove();
+ }catch(err){toast(err.message||'The private file could not be downloaded.')}
+}
+async function deletePersonalFile(id){
+ const file=(data.personalFiles||[]).find(item=>String(item.id)===String(id));
+ if(!file)return toast('The personal file record was not found.');
+ if(!confirm('Permanently delete '+file.fileName+'?'))return;
+ try{
+  await window.CampusSphereAuth.removePersonalFileObject(file.storagePath);
+  await window.CampusSphereAuth.deletePersonalFile(id);
+  data.personalFiles=data.personalFiles.filter(item=>String(item.id)!==String(id));
+  renderPage('files');toast('Personal file deleted.');
+ }catch(err){toast(err.message||'The file could not be deleted.')}
 }
 function renderCourses(){
  if(window.CampusSphereAuth?.isLive()){
@@ -578,6 +677,7 @@ function renderPage(page){
  const fn=map[page];if(fn)document.getElementById(`page-${page}`).innerHTML=fn();
  updateRoleUI();
  if(page==='academic-catalogue'&&window.CampusSphereAuth?.isLive()&&!data.academicCatalog.loaded)loadAcademicCatalogue();
+ if(page==='files'&&window.CampusSphereAuth?.isLive()&&!data.personalFilesLoaded&&!data.personalFilesLoading)loadPersonalFiles();
 }
 function updateRoleUI(){
  const batchRole=activeBatchRole();
@@ -642,6 +742,10 @@ document.addEventListener('click',async e=>{
  if(act==='submit-batch-announcement')publishBatchAnnouncement();
  if(act==='delete-task'){if(window.CampusSphereAuth?.isLive()){try{await window.CampusSphereAuth.deleteTask(id)}catch(err){return toast(err.message)}}data.tasks=data.tasks.filter(t=>String(t.id)!==String(id));persist();renderPage('tasks');toast('Task deleted.')}
  
+ if(act==='add-personal-file')showPersonalFileModal();
+ if(act==='refresh-personal-files'){data.personalFilesLoaded=false;await loadPersonalFiles()}
+ if(act==='download-personal-file')await downloadPersonalFile(id);
+ if(act==='delete-personal-file')await deletePersonalFile(id);
  if(act==='refresh-academic-catalogue'){data.academicCatalog.loaded=false;await loadAcademicCatalogue(data.academicCatalog.departmentId,data.academicCatalog.termId)}
  if(act==='add-academic-university')showAcademicUniversityModal();
  if(act==='add-academic-department')showAcademicDepartmentModal();
@@ -783,7 +887,10 @@ document.addEventListener('change',async e=>{
  if(e.target.id==='announceCourse')updateAnnouncementPreview();
 });
 document.addEventListener('input',e=>{if(e.target.closest('#dynamicFields')||['announceCourse'].includes(e.target.id))updateAnnouncementPreview();});
-document.addEventListener('submit',e=>{if(e.target.id==='announcementForm')publishAnnouncement(e)});
+document.addEventListener('submit',e=>{
+ if(e.target.id==='announcementForm')publishAnnouncement(e);
+ if(e.target.id==='personalFileForm')uploadPersonalFile(e);
+});
 document.getElementById('mobileMenu').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('open'));
 document.getElementById('themeToggle').addEventListener('click',()=>document.body.classList.toggle('dark'));
 document.getElementById('globalSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){const q=e.target.value.toLowerCase();if(!q)return;const found=data.courses.find(c=>`${c.code} ${c.name}`.toLowerCase().includes(q));if(found){nav('courses');toast(`Found ${found.code} in My Courses.`)}else{nav('library');document.getElementById('materialSearch').value=q;document.getElementById('page-library').innerHTML=renderLibrary(q)}}});
