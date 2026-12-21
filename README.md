@@ -49,3 +49,8 @@ See:
 - Full end-to-end, accessibility and mobile-device release testing.
 
 The demo preview can show sample data. Authenticated live screens must use records returned by the backend and clearly distinguish any feature that is not yet enabled.
+
+
+## Private personal file storage
+
+The next personal-file release is being prepared in [PR #20](https://github.com/t243004-hub/CampusSphere/pull/20). It adds per-user private files, a 25 MB per-file limit, owner-only Storage policies, and short-lived signed download links. It must not be considered live until V11 is installed and the Render backend deployment is verified.
