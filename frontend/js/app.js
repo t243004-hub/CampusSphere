@@ -455,6 +455,10 @@ function academicDepartmentName(id){
 }
 function renderAcademicCatalogue(){
  const a=data.academicCatalog||{universities:[],departments:[],programs:[],terms:[],courses:[],offerings:[],enrollments:[]};
+ if(a.loadError){
+  return heading('Academic Catalogue','The catalogue service is not available in the current backend release.')
+   +'<div class="panel"><div class="notice-box">The academic catalogue backend has not finished activating. Your existing batch community, notes, announcements and course materials remain available. This page will load the official university catalogue as soon as its database and API release is active.</div><div class="form-actions"><button class="btn btn-primary" data-action="refresh-academic-catalogue">Retry catalogue connection</button><button class="btn btn-light" data-page="batch-community">Open Batch Community</button></div></div>';
+ }
  if(!window.CampusSphereAuth?.isLive()){
   return heading('Academic Catalogue','The institutional catalogue is available after signing in to a live CampusSphere account.')
    +'<div class="panel"><div class="notice-box">This section uses verified university, department, term and course records. Demo-only sample courses are not inserted into the official catalogue.</div></div>';
@@ -493,6 +497,7 @@ function renderAcademicCatalogue(){
 }
 async function loadAcademicCatalogue(departmentId,termId){
  const a=data.academicCatalog||(data.academicCatalog={universities:[],departments:[],programs:[],terms:[],courses:[],offerings:[],enrollments:[],departmentId:null,termId:null,loaded:false});
+ a.loadError=null;
  try{
   const [universities,departments,enrollments]=await Promise.all([
    window.CampusSphereAuth.listAcademicUniversities(),
@@ -531,7 +536,9 @@ async function loadAcademicCatalogue(departmentId,termId){
   updateRoleUI();
  }catch(err){
   a.loaded=true;
-  toast('Academic catalogue could not be loaded: '+err.message);
+  a.loadError=err.message||'Service unavailable';
+  const page=document.getElementById('page-academic-catalogue');
+  if(page&&page.classList.contains('active'))page.innerHTML=renderAcademicCatalogue();
  }
 }
 function showAcademicUniversityModal(){
