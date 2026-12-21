@@ -52,7 +52,11 @@ public class BatchCommunityService {
                     rs.getString("invite_code"),
                     rs.getString("membership_role"),
                     rs.getInt("member_count"),
-                    rs.getTimestamp("created_at").toInstant()
+                    rs.getTimestamp("created_at").toInstant(),
+                    rs.getObject("academic_department_id", UUID.class),
+                    rs.getObject("academic_program_id", UUID.class),
+                    rs.getObject("academic_term_id", UUID.class),
+                    rs.getBoolean("is_official")
             );
 
     private static final RowMapper<BatchMemberResponse> MEMBER_MAPPER = (rs, rowNum) ->
@@ -94,7 +98,9 @@ public class BatchCommunityService {
                            CASE WHEN app_private.is_batch_admin(bc.id) THEN 'ADMIN' ELSE 'STUDENT' END
                        ) AS membership_role,
                        COUNT(members.id)::int AS member_count,
-                       bc.created_at
+                       bc.created_at,
+                       bc.academic_department_id, bc.academic_program_id,
+                       bc.academic_term_id, bc.is_official
                 FROM public.batch_communities bc
                 LEFT JOIN public.batch_memberships mine
                        ON mine.batch_id = bc.id AND mine.user_id = ? AND mine.status = 'ACTIVE'
@@ -321,7 +327,9 @@ public class BatchCommunityService {
                        bc.invite_code, mine.membership_role,
                        (SELECT count(*)::int FROM public.batch_memberships members
                         WHERE members.batch_id = bc.id AND members.status = 'ACTIVE') AS member_count,
-                       bc.created_at
+                       bc.created_at,
+                       bc.academic_department_id, bc.academic_program_id,
+                       bc.academic_term_id, bc.is_official
                 FROM public.batch_communities bc
                 JOIN public.batch_memberships mine
                   ON mine.batch_id = bc.id AND mine.user_id = ? AND mine.status = 'ACTIVE'
