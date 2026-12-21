@@ -80,7 +80,7 @@ public class AcademicService {
                        d.is_active AS "isActive", d.created_at AS "createdAt"
                 FROM public.academic_departments d
                 JOIN public.academic_universities u ON u.id = d.university_id
-                WHERE (? IS NULL OR d.university_id = ?)
+                WHERE (CAST(? AS uuid) IS NULL OR d.university_id = ?)
                 ORDER BY u.name, d.name
                 """;
         return jdbc.queryForList(sql, universityId, universityId);
@@ -300,6 +300,7 @@ public class AcademicService {
                     """, UUID.class, termDepartment, request.academicTermId(), request.courseId(),
                     request.sectionCode().trim().toUpperCase(Locale.ROOT),
                     safe(request.instructorName()), request.capacity(), actor);
+            syncCatalogueCourseToOfficialBatches(request.academicTermId(), request.courseId(), actor);
             return offeringById(id);
         } catch (DataIntegrityViolationException exception) {
             throw conflict("Course offering already exists or the offering details are invalid.");
@@ -352,6 +353,7 @@ public class AcademicService {
                         (batch_id, user_id, membership_role, status)
                     VALUES (?, ?, 'STUDENT', 'ACTIVE')
                     """, batchId, actor);
+            syncAllCatalogueCoursesToOfficialBatch(batchId, termId, actor);
         } catch (DataIntegrityViolationException exception) {
             throw conflict("Could not create the official batch community. Check for an existing community for this term.");
         }
@@ -413,6 +415,42 @@ public class AcademicService {
                 WHERE e.user_id = ? AND e.status = 'ACTIVE'
                 ORDER BY term.academic_year DESC, course.code
                 """, actor);
+    }
+
+    private void syncCatalogueCourseToOfficialBatches(UUID termId, UUID courseId, UUID actor) {
+        jdbc.update("""
+                INSERT INTO public.batch_courses
+                    (batch_id, course_code, course_name, description, created_by, catalogue_course_id)
+                SELECT bc.id, course.code, course.title, course.description, ?, course.id
+                FROM public.batch_communities bc
+                JOIN public.academic_course_offerings offering
+                  ON offering.academic_term_id = bc.academic_term_id
+                 AND offering.course_id = ?
+                JOIN public.academic_courses course ON course.id = offering.course_id
+                WHERE bc.academic_term_id = ?
+                  AND bc.is_official = true
+                ON CONFLICT (batch_id, course_code)
+                DO UPDATE SET
+                    course_name = EXCLUDED.course_name,
+                    catalogue_course_id = EXCLUDED.catalogue_course_id,
+                    updated_at = now()
+                """, actor, courseId, termId);
+    }
+
+    private void syncAllCatalogueCoursesToOfficialBatch(UUID batchId, UUID termId, UUID actor) {
+        jdbc.update("""
+                INSERT INTO public.batch_courses
+                    (batch_id, course_code, course_name, description, created_by, catalogue_course_id)
+                SELECT ?, course.code, course.title, course.description, ?, course.id
+                FROM public.academic_course_offerings offering
+                JOIN public.academic_courses course ON course.id = offering.course_id
+                WHERE offering.academic_term_id = ? AND offering.is_active = true
+                ON CONFLICT (batch_id, course_code)
+                DO UPDATE SET
+                    course_name = EXCLUDED.course_name,
+                    catalogue_course_id = EXCLUDED.catalogue_course_id,
+                    updated_at = now()
+                """, batchId, actor, termId);
     }
 
     private UUID prepare(Jwt jwt) {
