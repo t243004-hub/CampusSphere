@@ -314,6 +314,96 @@ public class BatchCommunityService {
                 """, rs -> rs.next() ? ANNOUNCEMENT_MAPPER.mapRow(rs, 0) : null, announcementId);
     }
 
+    @Transactional
+    public BatchAnnouncementResponse updateAnnouncement(Jwt jwt, UUID batchId, UUID announcementId,
+                                                          BatchAnnouncementRequest request) {
+        UUID userId = authenticatedUser(jwt);
+        rlsContext.apply(userId);
+        requireAnnouncementManager(batchId);
+        validateAnnouncementTimes(request);
+
+        int changed = jdbc.update("""
+                UPDATE public.batch_announcements
+                SET title = ?, announcement_type = ?, topic = ?,
+                    event_date = ?, start_time = ?, end_time = ?,
+                    syllabus = ?, details = ?, updated_at = now()
+                WHERE id = ? AND batch_id = ? AND status <> 'CANCELLED'
+                """,
+                request.title().trim(),
+                request.announcementType().trim(),
+                request.topic() == null ? "" : request.topic().trim(),
+                request.eventDate(), request.startTime(), request.endTime(),
+                request.syllabus() == null ? "" : request.syllabus().trim(),
+                request.details() == null ? "" : request.details().trim(),
+                announcementId, batchId
+        );
+        if (changed == 0) {
+            Integer exists = jdbc.queryForObject("""
+                    SELECT count(*) FROM public.batch_announcements
+                    WHERE id = ? AND batch_id = ?
+                    """, Integer.class, announcementId, batchId);
+            if (exists == null || exists == 0) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Announcement not found.");
+            }
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cancelled announcements cannot be edited.");
+        }
+        return getAnnouncement(batchId, announcementId);
+    }
+
+    @Transactional
+    public BatchAnnouncementResponse cancelAnnouncement(Jwt jwt, UUID batchId, UUID announcementId) {
+        UUID userId = authenticatedUser(jwt);
+        rlsContext.apply(userId);
+        requireAnnouncementManager(batchId);
+
+        int changed = jdbc.update("""
+                UPDATE public.batch_announcements
+                SET status = 'CANCELLED', updated_at = now()
+                WHERE id = ? AND batch_id = ? AND status <> 'CANCELLED'
+                """, announcementId, batchId);
+        if (changed == 0) {
+            Integer exists = jdbc.queryForObject("""
+                    SELECT count(*) FROM public.batch_announcements
+                    WHERE id = ? AND batch_id = ?
+                    """, Integer.class, announcementId, batchId);
+            if (exists == null || exists == 0) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Announcement not found.");
+            }
+        }
+        return getAnnouncement(batchId, announcementId);
+    }
+
+    private void validateAnnouncementTimes(BatchAnnouncementRequest request) {
+        if (request.startTime() != null && request.endTime() != null
+                && request.endTime().isBefore(request.startTime())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "End time must be after the start time.");
+        }
+    }
+
+    private void requireAnnouncementManager(UUID batchId) {
+        Boolean canManage = jdbc.queryForObject(
+                "SELECT app_private.can_manage_batch(?)", Boolean.class, batchId);
+        if (!Boolean.TRUE.equals(canManage)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only the appointed CR, ACR or an authorized administrator can manage batch announcements.");
+        }
+    }
+
+    private BatchAnnouncementResponse getAnnouncement(UUID batchId, UUID announcementId) {
+        return jdbc.query("""
+                SELECT a.id, a.batch_id, a.title, a.announcement_type, a.topic,
+                       a.event_date, a.start_time, a.end_time, a.syllabus, a.details,
+                       a.status, member.full_name AS created_by_name, a.created_at
+                FROM public.batch_announcements a
+                LEFT JOIN app_private.batch_member_profiles member
+                       ON member.batch_id = a.batch_id AND member.user_id = a.created_by
+                WHERE a.id = ? AND a.batch_id = ?
+                """, rs -> rs.next() ? ANNOUNCEMENT_MAPPER.mapRow(rs, 0) : null,
+                announcementId, batchId);
+    }
+
     private BatchCommunityResponse getForMember(UUID userId, UUID batchId) {
         return jdbc.query("""
                 SELECT bc.id, bc.name, bc.department, bc.semester, bc.description,
