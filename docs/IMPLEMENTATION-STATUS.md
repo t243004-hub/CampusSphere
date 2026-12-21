@@ -72,3 +72,6 @@ PR #20 adds a private `personal-files` Supabase Storage bucket and `personal_fil
 The frontend My Files page uses the Supabase user's authenticated storage session, does not store file binaries or metadata in browser localStorage, and removes an uploaded object if metadata registration fails.
 
 Migration V11 was run together with V10 inside a transaction and rolled back successfully. This is a dry-run only. V11 has not been installed in production.
+
+ 
+V12 also removes direct authenticated INSERT/UPDATE/DELETE privileges on `academic_department_admins`; only the platform-administrator-checked database procedures can assign or revoke department-admin scope.
