@@ -552,6 +552,7 @@
       window.CampusSphereAuth.mode = "demo";
       return;
     }
+
     var gate = document.getElementById("authGate");
     var shell = document.querySelector(".app-shell");
     if (gate) gate.hidden = false;
@@ -562,17 +563,53 @@
       return;
     }
 
-    client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    try {
+      client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      });
+    } catch (error) {
+      renderGate("login", "CampusSphere could not initialize secure sign-in: " + error.message);
+      return;
+    }
+
+    // Render the sign-in interface before waiting for local session restoration.
+    // If browser storage or the Supabase auth lock stalls, users must never see
+    // an empty full-screen gate with no explanation or way to sign in.
+    renderGate("login");
+
+    client.auth.onAuthStateChange(function (event, newSession) {
+      currentSession = newSession;
+      if (event === "SIGNED_OUT") {
+        live = false;
+        window.location.reload();
+      }
     });
 
     var callbackError = readAuthCallbackError();
-    var stored = await client.auth.getSession();
-    if (stored.error) {
-      renderGate("login", stored.error.message);
+    var stored;
+    try {
+      stored = await Promise.race([
+        client.auth.getSession(),
+        new Promise(function (resolve) {
+          window.setTimeout(function () {
+            resolve({ startupTimeout: true });
+          }, 12000);
+        })
+      ]);
+    } catch (error) {
+      renderGate("login", "CampusSphere could not restore your saved session: " + error.message + ". You can sign in again below.");
       return;
     }
-    if (stored.data.session) {
+
+    if (stored && stored.startupTimeout) {
+      renderGate("login", "Checking your saved session took too long. You can sign in again below.");
+      return;
+    }
+    if (stored.error) {
+      renderGate("login", "CampusSphere could not restore your saved session: " + stored.error.message + ". You can sign in again below.");
+      return;
+    }
+    if (stored.data && stored.data.session) {
       try {
         await completeLogin(stored.data.session);
       } catch (error) {
@@ -583,14 +620,6 @@
     } else {
       renderGate("login");
     }
-
-    client.auth.onAuthStateChange(function (event, newSession) {
-      currentSession = newSession;
-      if (event === "SIGNED_OUT") {
-        live = false;
-        window.location.reload();
-      }
-    });
   }
 
   document.addEventListener("DOMContentLoaded", initialize);
