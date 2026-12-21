@@ -416,6 +416,131 @@ function renderSettings(){
  return heading('Settings','Manage your CampusSphere preferences.')+'<div class="panel"><div class="settings-row"><div><strong>Appearance</strong><div class="small muted">Switch between light and dark mode.</div></div><button class="btn btn-light" id="settingsTheme">Toggle theme</button></div><div class="settings-row"><div><strong>Demo data</strong><div class="small muted">Reset notes, tasks and announcements to the original sample state.</div></div><button class="btn btn-outline" data-action="reset-demo">Reset demo</button></div><div class="settings-row"><div><strong>Data mode</strong><div class="small muted">This preview saves records in this browser and uploaded sample files in IndexedDB.</div></div><span class="tag orange">Local demo</span></div><div class="settings-row"><div><strong>Privacy</strong><div class="small muted">Do not enter real passwords or private student information in this preview.</div></div><span class="tag green">Demo safe-use</span></div></div>';
 }
 
+
+function academicCanManage(){
+ const role=String(data.profile?.role||'').toUpperCase();
+ return role==='PLATFORM_ADMIN'||role==='DEPARTMENT_ADMIN';
+}
+function academicIsPlatformAdmin(){
+ return String(data.profile?.role||'').toUpperCase()==='PLATFORM_ADMIN';
+}
+function academicDepartmentName(id){
+ const item=(data.academicCatalog?.departments||[]).find(x=>String(x.id)===String(id));
+ return item?item.name+' ('+item.code+')':'Selected department';
+}
+function renderAcademicCatalogue(){
+ const a=data.academicCatalog||{universities:[],departments:[],programs:[],terms:[],courses:[],offerings:[],enrollments:[]};
+ if(!window.CampusSphereAuth?.isLive()){
+  return heading('Academic Catalogue','The institutional catalogue is available after signing in to a live CampusSphere account.')
+   +'<div class="panel"><div class="notice-box">This section uses verified university, department, term and course records. Demo-only sample courses are not inserted into the official catalogue.</div></div>';
+ }
+ const canManage=academicCanManage(), platform=academicIsPlatformAdmin();
+ const currentDept=a.departments.find(d=>String(d.id)===String(a.departmentId));
+ const universityRows=(a.universities||[]).map(u=>'<div class="course-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(u.name)+'</strong><span>'+esc(u.slug)+' · '+esc(u.countryCode||'')+'</span></div><span class="tag">'+(u.isActive?'Active':'Inactive')+'</span></div>').join('');
+ const departmentRows=(a.departments||[]).map(d=>'<div class="course-row"><div class="bullet-icon">▤</div><div class="row-main"><strong>'+esc(d.name)+'</strong><span>'+esc(d.code)+' · '+esc(d.universityName||'University')+'</span></div><span class="tag">'+(d.isActive?'Active':'Inactive')+'</span></div>').join('');
+ const deptOptions=(a.departments||[]).map(d=>'<option value="'+esc(d.id)+'" '+(String(d.id)===String(a.departmentId)?'selected':'')+'>'+esc(d.name)+' · '+esc(d.code)+'</option>').join('');
+ const termOptions=(a.terms||[]).map(t=>'<option value="'+esc(t.id)+'" '+(String(t.id)===String(a.termId)?'selected':'')+'>'+esc(t.termName)+' · '+esc(t.academicYear)+'</option>').join('');
+ const programRows=(a.programs||[]).map(x=>'<div class="course-row"><div class="bullet-icon">▱</div><div class="row-main"><strong>'+esc(x.name)+'</strong><span>'+esc(x.code)+' · '+esc(x.degreeLevel)+' · '+esc(x.durationSemesters||'')+' semesters</span></div></div>').join('');
+ const termRows=(a.terms||[]).map(x=>'<div class="course-row"><div class="bullet-icon">▦</div><div class="row-main"><strong>'+esc(x.termName)+' · '+esc(x.academicYear)+'</strong><span>'+esc(x.status)+' · '+esc(x.startsOn||'Date not set')+' to '+esc(x.endsOn||'Date not set')+'</span></div></div>').join('');
+ const courseRows=(a.courses||[]).map(x=>'<div class="course-row"><div class="course-code">'+esc(String(x.code||'').slice(-4))+'</div><div class="row-main"><strong>'+esc(x.code)+' · '+esc(x.title)+'</strong><span>'+esc(x.credits)+' credits</span></div></div>').join('');
+ const enrollments=(a.enrollments||[]).map(x=>'<div class="course-row"><div class="bullet-icon">✓</div><div class="row-main"><strong>'+esc(x.courseCode)+' · '+esc(x.courseTitle)+'</strong><span>'+esc(x.termName)+' · '+esc(x.academicYear)+' · Section '+esc(x.sectionCode)+'</span></div><span class="tag green">Enrolled</span><button class="action-link" data-action="drop-academic-enrollment" data-id="'+esc(x.courseOfferingId)+'">Drop</button></div>').join('');
+ const offers=(a.offerings||[]).map(x=>{
+  const enrolled=(a.enrollments||[]).some(e=>String(e.courseOfferingId)===String(x.id));
+  const matchingBatch=data.activeBatch&&data.activeBatch.official&&String(data.activeBatch.academicTermId)===String(x.academicTermId);
+  const action=matchingBatch?(enrolled?'<span class="tag green">Enrolled</span>':'<button class="btn btn-primary" data-action="enroll-academic-offering" data-id="'+esc(x.id)+'">Enroll</button>'):'';
+  return '<div class="course-row"><div class="bullet-icon">▱</div><div class="row-main"><strong>'+esc(x.courseCode)+' · '+esc(x.courseTitle)+'</strong><span>Section '+esc(x.sectionCode)+' · '+esc(x.instructorName||'Instructor not set')+' · '+esc(x.capacity||'No capacity limit')+'</span></div>'+action+'</div>';
+ }).join('');
+ const adminRows=(a.departmentAdmins||[]).map(x=>'<div class="course-row"><div class="avatar">'+initials(x.fullName)+'</div><div class="row-main"><strong>'+esc(x.fullName)+'</strong><span>'+esc(x.email)+'</span></div><button class="action-link" data-action="revoke-department-admin" data-id="'+esc(x.userId)+'">Revoke</button></div>').join('');
+ const platformActions=platform?'<button class="btn btn-outline" data-action="add-academic-university">＋ Add university</button><button class="btn btn-outline" data-action="add-academic-department">＋ Add department</button>':'';
+ const deptActions=canManage?'<button class="btn btn-outline" data-action="add-academic-program">＋ Add program</button><button class="btn btn-outline" data-action="add-academic-term">＋ Add term</button><button class="btn btn-outline" data-action="add-academic-course">＋ Add course</button><button class="btn btn-outline" data-action="add-academic-offering">＋ Add course offering</button><button class="btn btn-primary" data-action="create-official-community">＋ Create official batch</button>':'';
+ const adminBox=platform&&currentDept?'<div class="panel"><div class="panel-head"><h3 class="panel-title">Department administrators</h3><button class="btn btn-light" data-action="assign-department-admin">＋ Assign administrator</button></div>'+(adminRows||'<div class="empty-state">No department administrators assigned.</div>')+'</div>':'';
+ return heading('Academic Catalogue','Official university structure, academic terms, course offerings and student enrollment.','<button class="btn btn-light" data-action="refresh-academic-catalogue">Refresh</button>')
+  +'<div class="grid stats-grid">'+stat((a.universities||[]).length,'Universities','▦')+stat((a.departments||[]).length,'Departments','▤','blue')+stat((a.courses||[]).length,'Courses in selected department','▱','green')+stat((a.enrollments||[]).length,'My active enrollments','✓','orange')+'</div>'
+  +'<div class="grid two-col"><div class="panel"><div class="panel-head"><h3 class="panel-title">Universities</h3><span class="tag">'+(a.universities||[]).length+'</span></div>'+(universityRows||'<div class="empty-state">No university records have been configured yet.</div>')+'</div>'
+  +'<div class="panel"><div class="panel-head"><h3 class="panel-title">Departments</h3><span class="tag">'+(a.departments||[]).length+'</span></div>'+(departmentRows||'<div class="empty-state">No department records have been configured yet.</div>')+'</div></div>'
+  +'<div class="panel" style="margin-top:15px"><div class="panel-head"><h3 class="panel-title">Department workspace</h3><span class="small muted">'+(currentDept?esc(currentDept.universityName||''): 'Select a department')+'</span></div>'
+  +(deptOptions?'<div class="field" style="max-width:480px"><label>Department</label><select id="academicDepartmentSelect">'+deptOptions+'</select></div>':'<div class="empty-state">The catalogue has no departments yet. An authorised platform administrator can create the university and department structure.</div>')
+  +(currentDept?'<div class="toolbar" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">'+platformActions+deptActions+'</div>':'')+'</div>'
+  +(currentDept?'<div class="grid two-col" style="margin-top:15px"><div class="panel"><h3 class="panel-title">Programs</h3>'+(programRows||'<div class="empty-state">No programs configured.</div>')+'</div><div class="panel"><h3 class="panel-title">Academic terms</h3>'+(termRows||'<div class="empty-state">No academic terms configured.</div>')+'</div></div>':'')
+  +(currentDept?'<div class="grid two-col" style="margin-top:15px"><div class="panel"><h3 class="panel-title">Catalogue courses</h3>'+(courseRows||'<div class="empty-state">No courses configured.</div>')+'</div><div class="panel"><h3 class="panel-title">Course offerings</h3>'+(termOptions?'<div class="field"><label>Academic term</label><select id="academicTermSelect">'+termOptions+'</select></div>':'')+(offers||'<div class="empty-state">No offerings for this term.</div>')+'</div></div>':'')
+  +(currentDept?adminBox:'')
+  +'<div class="panel" style="margin-top:15px"><div class="panel-head"><h3 class="panel-title">My course enrollments</h3><span class="tag">'+(a.enrollments||[]).length+'</span></div>'+(enrollments||'<div class="empty-state">You have no active catalogue enrollments.</div>')+'</div>';
+}
+async function loadAcademicCatalogue(departmentId,termId){
+ const a=data.academicCatalog||(data.academicCatalog={universities:[],departments:[],programs:[],terms:[],courses:[],offerings:[],enrollments:[],departmentId:null,termId:null,loaded:false});
+ try{
+  const [universities,departments,enrollments]=await Promise.all([
+   window.CampusSphereAuth.listAcademicUniversities(),
+   window.CampusSphereAuth.listAcademicDepartments(),
+   window.CampusSphereAuth.listMyAcademicEnrollments()
+  ]);
+  a.universities=Array.isArray(universities)?universities:[];
+  a.departments=Array.isArray(departments)?departments:[];
+  a.enrollments=Array.isArray(enrollments)?enrollments:[];
+  const selected=a.departments.find(d=>String(d.id)===String(departmentId||a.departmentId))||a.departments[0]||null;
+  a.departmentId=selected?selected.id:null;
+  a.programs=[];a.terms=[];a.courses=[];a.offerings=[];a.departmentAdmins=[];
+  if(selected){
+   const [programs,terms,courses]=await Promise.all([
+    window.CampusSphereAuth.listAcademicPrograms(selected.id),
+    window.CampusSphereAuth.listAcademicTerms(selected.id),
+    window.CampusSphereAuth.listAcademicCourses(selected.id)
+   ]);
+   a.programs=Array.isArray(programs)?programs:[];
+   a.terms=Array.isArray(terms)?terms:[];
+   a.courses=Array.isArray(courses)?courses:[];
+   const term=a.terms.find(t=>String(t.id)===String(termId||a.termId))||a.terms[0]||null;
+   a.termId=term?term.id:null;
+   if(term){
+    const offerings=await window.CampusSphereAuth.listAcademicOfferings(term.id);
+    a.offerings=Array.isArray(offerings)?offerings:[];
+   }
+   if(academicIsPlatformAdmin()){
+    const admins=await window.CampusSphereAuth.listDepartmentAdministrators(selected.id);
+    a.departmentAdmins=Array.isArray(admins)?admins:[];
+   }
+  }else{a.termId=null}
+  a.loaded=true;
+  const page=document.getElementById('page-academic-catalogue');
+  if(page&&page.classList.contains('active'))page.innerHTML=renderAcademicCatalogue();
+  updateRoleUI();
+ }catch(err){
+  a.loaded=true;
+  toast('Academic catalogue could not be loaded: '+err.message);
+ }
+}
+function showAcademicUniversityModal(){
+ modal('<div class="modal-head"><h2>Add university</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="form-grid"><div class="field full"><label>University name</label><input id="academicName" maxlength="180" placeholder="Official university name"></div><div class="field"><label>URL slug</label><input id="academicSlug" maxlength="90" placeholder="university-name"></div><div class="field"><label>Country code</label><input id="academicCountry" maxlength="2" value="BD"></div></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-university">Save university</button></div>');
+}
+function showAcademicDepartmentModal(){
+ const a=data.academicCatalog;
+ if(!a.universities.length)return toast('Add a university first.');
+ modal('<div class="modal-head"><h2>Add department</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="form-grid"><div class="field full"><label>University</label><select id="academicUniversityId">'+a.universities.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.name)+'</option>').join('')+'</select></div><div class="field"><label>Department code</label><input id="academicCode" maxlength="30" placeholder="ETE"></div><div class="field"><label>Department name</label><input id="academicTitle" maxlength="180" placeholder="Electronic and Telecommunication Engineering"></div><div class="field full"><label>Description</label><textarea id="academicDescription"></textarea></div></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-department">Save department</button></div>');
+}
+function showAcademicProgramModal(){
+ const a=data.academicCatalog;
+ modal('<div class="modal-head"><h2>Add academic program</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="form-grid"><div class="field"><label>Program code</label><input id="academicCode" maxlength="40" placeholder="BSc-ETE"></div><div class="field"><label>Program name</label><input id="academicTitle" maxlength="180" placeholder="B.Sc. in ETE"></div><div class="field"><label>Degree level</label><select id="academicDegree"><option>UNDERGRADUATE</option><option>POSTGRADUATE</option><option>DIPLOMA</option><option>DOCTORAL</option><option>OTHER</option></select></div><div class="field"><label>Duration (semesters)</label><input id="academicDuration" type="number" min="1" max="24" value="8"></div></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-program">Save program</button></div>');
+}
+function showAcademicTermModal(){
+ const a=data.academicCatalog;
+ modal('<div class="modal-head"><h2>Add academic term</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="form-grid"><div class="field"><label>Program</label><select id="academicProgramId"><option value="">No program link</option>'+a.programs.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('')+'</select></div><div class="field"><label>Academic year</label><input id="academicYear" maxlength="20" placeholder="2026-2027"></div><div class="field"><label>Term name</label><input id="academicTermName" maxlength="80" placeholder="5th Semester"></div><div class="field"><label>Semester number</label><input id="academicSemesterNumber" type="number" min="1" max="16"></div><div class="field"><label>Start date</label><input id="academicStartsOn" type="date"></div><div class="field"><label>End date</label><input id="academicEndsOn" type="date"></div><div class="field"><label>Status</label><select id="academicTermStatus"><option>PLANNED</option><option>ACTIVE</option><option>COMPLETED</option><option>CANCELLED</option></select></div></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-term">Save term</button></div>');
+}
+function showAcademicCourseModal(){
+ modal('<div class="modal-head"><h2>Add catalogue course</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="form-grid"><div class="field"><label>Course code</label><input id="academicCode" maxlength="40" placeholder="ETE-3521"></div><div class="field"><label>Course title</label><input id="academicTitle" maxlength="180"></div><div class="field"><label>Credits</label><input id="academicCredits" type="number" min="0" max="30" step="0.5" value="3"></div><div class="field full"><label>Description</label><textarea id="academicDescription"></textarea></div></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-course">Save course</button></div>');
+}
+function showAcademicOfferingModal(){
+ const a=data.academicCatalog;
+ if(!a.terms.length||!a.courses.length)return toast('Create at least one academic term and one course first.');
+ modal('<div class="modal-head"><h2>Create course offering</h2><button class="close-btn" onclick="closeModal()">×</button></div><div class="form-grid"><div class="field full"><label>Academic term</label><select id="academicOfferingTerm">'+a.terms.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.termName)+' · '+esc(x.academicYear)+'</option>').join('')+'</select></div><div class="field full"><label>Course</label><select id="academicOfferingCourse">'+a.courses.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.code)+' · '+esc(x.title)+'</option>').join('')+'</select></div><div class="field"><label>Section</label><input id="academicSection" maxlength="30" value="A"></div><div class="field"><label>Instructor</label><input id="academicInstructor" maxlength="160"></div><div class="field"><label>Capacity (optional)</label><input id="academicCapacity" type="number" min="1" max="1000"></div></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-offering">Save offering</button></div>');
+}
+function showOfficialCommunityModal(){
+ const a=data.academicCatalog;
+ if(!a.termId)return toast('Create or select an academic term first.');
+ modal('<div class="modal-head"><h2>Create official batch community</h2><button class="close-btn" onclick="closeModal()">×</button></div><p class="muted small">This creates one official batch community linked to the selected term. Students can join using the generated invite code.</p><div class="form-grid"><div class="field full"><label>Community name</label><input id="academicCommunityName" maxlength="160" placeholder="'+esc(academicDepartmentName(a.departmentId)+' · '+(a.terms.find(t=>String(t.id)===String(a.termId))?.termName||'Semester'))+'"></div><div class="field full"><label>Description</label><textarea id="academicCommunityDescription"></textarea></div></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-official-community">Create official community</button></div>');
+}
+function showDepartmentAdminModal(){
+ modal('<div class="modal-head"><h2>Assign department administrator</h2><button class="close-btn" onclick="closeModal()">×</button></div><p class="muted small">Enter the UUID of an existing verified student account. Only platform administrators can make this assignment.</p><div class="field"><label>Account user ID</label><input id="academicAdminUserId" maxlength="36" placeholder="UUID"></div><div class="form-actions"><button class="btn btn-primary" data-action="academic-save-department-admin">Assign administrator</button></div>');
+}
 function renderPage(page){
  const map={dashboard:renderDashboard,profile:renderProfile,notes:renderNotes,tasks:renderTasks,calendar:renderCalendar,files:renderFiles,courses:renderCourses,groups:renderGroups,'batch-community':renderBatchCommunity,feed:renderFeed,library:()=>renderLibrary(),questions:renderQuestions,cr:renderCR,'cr-announcement':renderCRAnnouncement,admin:renderAdmin,'academic-catalogue':renderAcademicCatalogue,notifications:renderNotifications,integrations:renderIntegrations,settings:renderSettings};
  const fn=map[page];if(fn)document.getElementById(`page-${page}`).innerHTML=fn();
