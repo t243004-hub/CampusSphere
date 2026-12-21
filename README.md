@@ -35,7 +35,7 @@ See:
 
 ## Security and governance
 
-- Student accounts cannot self-assign student IDs, departments, semesters or privileged roles.
+- Students can edit only their display name after registration. Student ID, department and semester entered at sign-up are self-declared until institutionally verified; they do not grant administrator access. Privileged roles require an authorised assignment.
 - Department administrator access is scoped to explicitly assigned departments.
 - Row-level security and least-privilege database grants protect private notes, batch content and files.
 - A university-approved process must establish the first platform administrator. The project does not fabricate official records or promote students automatically.
@@ -49,3 +49,8 @@ See:
 - Full end-to-end, accessibility and mobile-device release testing.
 
 The demo preview can show sample data. Authenticated live screens must use records returned by the backend and clearly distinguish any feature that is not yet enabled.
+
+
+## Private personal file storage
+
+The next personal-file release is being prepared in [PR #20](https://github.com/t243004-hub/CampusSphere/pull/20). It adds per-user private files, a 25 MB per-file limit, owner-only Storage policies, and short-lived signed download links. It must not be considered live until V11 is installed and the Render backend deployment is verified.

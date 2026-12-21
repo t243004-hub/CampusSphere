@@ -4,7 +4,7 @@ This document describes the currently deployed collaboration model and the acade
 
 ## Identity and permissions
 
-- `student_profiles`: authenticated account identity, display name, student ID, department, semester and server-controlled global role.
+- `student_profiles`: authenticated account identity, display name, registration-supplied student ID, department and semester (unverified until institutionally confirmed), and a server-controlled global role. These free-text fields are not used to grant privileges.
 - `batch_communities`: semester/batch workspace, invite code, creator and active state.
 - `batch_memberships`: per-batch STUDENT, CR or ACR role and membership state.
 - `academic_department_admins` (V10): explicit department-to-administrator assignments. A department administrator is scoped to mapped departments.
@@ -49,7 +49,7 @@ This document describes the currently deployed collaboration model and the acade
 
 - Public-schema tables have row-level security and narrowly scoped grants.
 - Database policies and server-side services enforce the same authorisation boundaries.
-- A student's self-service profile update is limited to `full_name`; student ID, department, semester and role cannot be self-assigned.
+- A student's self-service profile update is limited to `full_name`. Student ID, department and semester may be self-declared at registration but are not treated as verified authority; role and department-admin scope are controlled by authorised database procedures.
 - Department administrators can manage only departments explicitly assigned to them. Platform administrators manage university-wide setup and administrator assignments.
 - A former batch member loses access to batch materials and study-group content.
 - Invite-only study groups are hidden unless the exact invite code or existing membership is validated.
@@ -60,3 +60,17 @@ This document describes the currently deployed collaboration model and the acade
 
 - Schema changes are forward-only Flyway migrations.
 - V1–V9 are installed in production. V10 is currently under CI/review and must not be treated as live until merged and deployed.
+
+
+## Personal private files (V11 — under validation)
+
+- `personal_files`: one metadata record per private object, with owner UUID, filename, MIME type, size, category, description and Storage path.
+- Private bucket `personal-files` holds the binary object.
+- Object path format: `<owner UUID>/<file UUID>/<sanitized file name>`.
+- RLS allows SELECT, INSERT and DELETE only for the authenticated owner; table UPDATE is not granted.
+- Storage SELECT requires a matching metadata record. Upload and deletion require the user's own UUID-scoped path.
+- Downloads use a 60-second signed URL; public bucket access is disabled.
+- Per-file maximum: 25 MiB.
+
+
+V12 further restricts `academic_department_admins` to read-only direct table access. Assignment and revocation execute through narrowly scoped database procedures that independently verify the platform-administrator role.
