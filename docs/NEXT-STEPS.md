@@ -10,7 +10,7 @@
 - Persistent study groups and discussions with batch-membership enforcement.
 - Administrator-only batch audit trail (V9).
 
-## Current release: university academic catalogue
+## Live release: university academic catalogue and personal files
 
 PR #19 prepares:
 1. Universities and departments.
@@ -21,7 +21,7 @@ PR #19 prepares:
 6. Profile display-name updates without exposing academic or privileged fields.
 7. Student/admin catalogue workspace.
 
-The code has passed frontend syntax validation and Java backend tests. Docker image validation and deployment are still required before it can be called production-ready. V10 was syntax/compatibility checked in a rolled-back transaction; the production schema is still V9.
+The catalogue and personal file features are now in production. V10–V12 are installed by Flyway; the Render service is live on commit 429b90f. The private bucket and owner-scoped RLS policies are verified.
 
 ## Remaining release work after V10
 
