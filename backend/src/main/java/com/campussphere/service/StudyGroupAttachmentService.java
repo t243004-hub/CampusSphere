@@ -81,7 +81,8 @@ public class StudyGroupAttachmentService {
                 WHERE bucket_id = 'study-group-files'
                   AND name = ?
                   AND owner_id = ?
-                  AND COALESCE(metadata->>'size', '') ~ '^[0-9]+        jdbc.queryForObject("""
+                  AND CASE
+                        WHEN COALESCE(metadata->>'size', '') ~ '^[0-9]+        jdbc.queryForObject("""
                 SELECT id FROM public.study_group_posts
                 WHERE id = ? AND group_id = ? AND moderation_status = 'VISIBLE'
                 FOR UPDATE
@@ -215,8 +216,11 @@ public class StudyGroupAttachmentService {
     }
 }
 
-                  AND (metadata->>'size')::bigint = ?
-                """, Integer.class, request.storagePath().trim(), userId.toString(), request.sizeBytes());
+                        THEN (metadata->>'size')::bigint = ?
+                        ELSE false
+                      END
+                """, Integer.class, request.storagePath().trim(),
+                userId.toString(), request.sizeBytes());
         if (uploadedObjectCount == null || uploadedObjectCount != 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Upload the attachment to private group storage before registering it.");
