@@ -9,25 +9,21 @@
 - Batch announcements, calendar/feed and personal notifications.
 - Persistent study groups and discussions with batch-membership enforcement.
 - Administrator-only batch audit trail (V9).
+- University academic catalogue and capacity-checked enrollment (V10).
+- Private personal file storage and owner-scoped metadata (V11).
+- Department-admin assignment hardening (V12).
 
-## Live release: university academic catalogue and personal files
+## Current production release
 
-PR #19 prepares:
-1. Universities and departments.
-2. Department-scoped administrator assignments.
-3. Programs, terms, courses and course offerings.
-4. Official semester communities linked to academic terms.
-5. Student course enrollment with capacity validation.
-6. Profile display-name updates without exposing academic or privileged fields.
-7. Student/admin catalogue workspace.
+The catalogue and personal file features are in production. Flyway V10–V12 are installed successfully; the Render service is live on commit 429b90f. The private `batch-materials` and `personal-files` buckets are verified private, with their respective file limits and owner/batch access policies.
 
-The catalogue and personal file features are now in production. V10–V12 are installed by Flyway; the Render service is live on commit 429b90f. The private bucket and owner-scoped RLS policies are verified.
+PR #20 delivered the My Files workflow: authenticated upload/list/delete, short-lived signed downloads, and backend metadata registration. The 25 MiB per-file limit is enforced. Aggregate storage quotas are not implemented yet.
 
-## Remaining release work after V10
+## Remaining release work
 
 1. Establish the first PLATFORM_ADMIN through a university-approved process and populate verified institution/course data.
-2. Add study-group attachments and moderation.
-3. Add aggregate personal-storage quota accounting and administration; private per-file upload/download/delete is already live.
+2. Add study-group attachments, file moderation and content moderation controls.
+3. Add aggregate personal-storage quota accounting and administration.
 4. Add announcement edit/cancel and personal calendar management.
 5. Configure Google Drive OAuth and Telegram integrations only after credentials and account-linking approval are available.
 6. Complete multi-account end-to-end, mobile, accessibility and security testing.
@@ -41,11 +37,3 @@ The catalogue and personal file features are now in production. V10–V12 are in
 - Keep service-role keys, database credentials, bot tokens and OAuth secrets out of browser code and Git.
 - Apply schema changes through forward Flyway migrations only.
 - Do not call a feature live until the migration, backend deployment and frontend release have been checked.
-
-
-## Personal file storage (V11)
-
-PR #20 delivered the real My Files workflow using Supabase's private Storage bucket. The frontend uploads directly with the signed-in user's Supabase session, registers metadata through the backend, downloads with short-lived signed links and deletes the object plus metadata. Database, object and backend ownership checks passed during rollout; V11 is installed in production.
-
-
-The V12 follow-on migration further closes direct table-write access for department-administrator assignments. It is included with the V11 private-file feature PR so the full catalogue security boundary can be deployed in sequence.
