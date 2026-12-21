@@ -1,0 +1,16 @@
+package com.campussphere.model;
+
+import java.util.UUID;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+public record StudyGroupAttachmentRequest(
+        @NotNull UUID id,
+        @NotBlank @Size(max = 255) String fileName,
+        @NotBlank @Size(max = 150) String mimeType,
+        @NotNull @Positive Long sizeBytes,
+        @NotBlank @Size(max = 600) String storagePath
+) { }
